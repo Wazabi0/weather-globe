@@ -142,6 +142,7 @@ select{background:#141c2e;border:1px solid var(--line);border-radius:8px;padding
 .pin{width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 3px rgba(92,200,255,.6),0 0 14px rgba(92,200,255,.9)}
 #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);z-index:20;transition:opacity .8s}
 #loader.done{opacity:0;pointer-events:none}
+.ibtn.busy{animation:spin2 1s linear infinite}
 .spin{width:44px;height:44px;border-radius:50%;border:3px solid rgba(92,200,255,.2);border-top-color:var(--accent);animation:spin2 1s linear infinite}
 @keyframes spin2{to{transform:rotate(360deg)}}
 #loadmsg{color:var(--muted)}
@@ -347,6 +348,15 @@ body.pipwin{background:var(--panel-solid)}
   [data-pip="size"]{display:none}
 }
 </style>
+<script>
+// Shows why the page did not start (three.js blocked, a script error) instead of an endless spinner
+(function () {
+  const msg = t => { const l = document.getElementById('loader'); if (l && !l.classList.contains('done')) document.getElementById('loadmsg').textContent = t; };
+  addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') msg('The globe failed to start (' + (e.message || 'a script did not load') + '). Reload to try again.'); }, true);
+  addEventListener('unhandledrejection', e => { if (!window.__wg) msg('The globe failed to start (' + (e.reason && e.reason.message || e.reason) + '). Reload to try again.'); });
+  setTimeout(() => { if (!window.__wg) msg('Still loading the 3D engine… check your connection, or reload.'); }, 30000);
+})();
+</script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -528,7 +538,8 @@ const SOURCES = {
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
 };
 const status = {};
-function setStatus(k, state, msg = '') { status[k] = { state, msg, t: new Date() }; renderStatus(); }
+// okAt remembers the last success, so a feed that is reloading or failed once still counts (its data is still shown)
+function setStatus(k, state, msg = '') { const prev = status[k]; status[k] = { state, msg, t: new Date(), okAt: state === 'ok' ? new Date() : prev?.okAt }; renderStatus(); }
 function sdot(k) { return `<i class="sdot ${status[k]?.state || ''}" data-sdot="${k}"></i>`; }
 function renderStatus() {
   document.querySelectorAll('[data-sdot]').forEach(el => { el.className = 'sdot ' + (status[el.dataset.sdot]?.state || ''); el.title = status[el.dataset.sdot]?.msg || ''; });
@@ -841,23 +852,28 @@ function disposeObj(o) { if (!o) return; scene.remove(o); o.geometry?.dispose();
 /* =====================================================================
    Earth textures
    ===================================================================== */
-const texLoader = new THREE.TextureLoader(); texLoader.setCrossOrigin('anonymous');
-function loadTex(url, srgb = true) {
-  return new Promise((res, rej) => texLoader.load(url, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; res(t); }, undefined, () => rej(new Error('failed: ' + url.split('/').pop()))));
+// loadImage has a timeout, so a stalled CDN can't keep the loader up forever
+async function loadTex(url, srgb = true) {
+  let im; try { im = await loadImage(url, 45000); } catch (e) { throw new Error(e.message + ': ' + url.split('/').pop()); }
+  const t = new THREE.Texture(im); t.needsUpdate = true; t.anisotropy = maxAniso;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 let blueMarble = null;
 async function loadEarth() {
   setStatus('textures', 'loading');
-  $('#loadmsg').textContent = 'Loading Earth imagery…';
-  const [day, night, spec, bump] = await Promise.all([
-    loadTex(TEX + 'earth-blue-marble.jpg'), loadTex(TEX + 'earth-night.jpg'),
-    loadTex(TEX + 'earth-water.png', false), loadTex(TEX + 'earth-topology.png', false),
-  ]);
-  blueMarble = day; day.keep = true;
-  Object.assign(earthMat.uniforms, {}); earthMat.uniforms.dayMap.value = day; earthMat.uniforms.nightMap.value = night;
-  earthMat.uniforms.specMap.value = spec; earthMat.uniforms.bumpMap.value = bump;
-  earthMat.uniforms.texel.value.set(1 / bump.image.width, 1 / bump.image.height);
-  setStatus('textures', 'ok', '4K Blue Marble + Black Marble city lights');
+  let n = 0; const msg = () => { $('#loadmsg').textContent = `Loading Earth imagery… ${n}/4`; }; msg();
+  const files = ['earth-blue-marble.jpg', 'earth-night.jpg', 'earth-water.png', 'earth-topology.png'];
+  const got = await Promise.allSettled(files.map((f, i) => loadTex(TEX + f, i < 2).finally(() => { n++; msg(); })));
+  const [day, night, spec, bump] = got.map(g => g.value || null), u = earthMat.uniforms;
+  // each texture that arrived is used; the shader works with the black placeholders for the rest
+  if (day) { blueMarble = day; day.keep = true; u.dayMap.value = day; }
+  if (night) u.nightMap.value = night;
+  if (spec) u.specMap.value = spec;
+  if (bump) { u.bumpMap.value = bump; u.texel.value.set(1 / bump.image.width, 1 / bump.image.height); }
+  const failed = files.filter((f, i) => got[i].status === 'rejected');
+  if (!day) throw new Error(got[0].reason.message);
+  setStatus('textures', 'ok', '4K Blue Marble + Black Marble city lights' + (failed.length ? ` (not loaded: ${failed.join(', ')})` : ''));
 }
 
 /* =====================================================================
@@ -1002,13 +1018,19 @@ function sampleCubic(arr, lat, lon) {
   const row = j => { const yy = clamp(j, 0, G.ny - 1) * G.nx; const g = i => arr[yy + ((i % G.nx) + G.nx) % G.nx]; return cubic(g(x1 - 1), g(x1), g(x1 + 1), g(x1 + 2), tx); };
   return cubic(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty);
 }
-async function loadGrid(force = false) {
-  setStatus('grid', 'loading');
+async function loadGrid(force = false, maxAge = 30 * 60e3) {
   const KEY = 'wg-grid-v2';
-  try {
-    const c = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!force && c && Date.now() - c.t < 30 * 60e3) { setGrid(c.g, new Date(c.t)); return; }
-  } catch {}
+  let c = null; try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+  if (!c?.g?.v || !Number.isFinite(c.t)) c = null;
+  if (!force && c && Date.now() - c.t < maxAge) { if (grid?.fetched !== c.t) setGrid(c.g, new Date(c.t)); return; } // same cached grid: keep the wind running
+  setStatus('grid', 'loading');
+  // a stale copy (up to 12 h) shows at once and stays if the network fails
+  const stale = c && !grid && Date.now() - c.t < 12 * 3600e3;
+  if (stale) setGrid(c.g, new Date(c.t));
+  try { await fetchGrid(KEY); }
+  catch (e) { if (grid) throw new Error(`${e.message}; showing model data from ${ago(new Date(grid.fetched))}`); throw e; }
+}
+async function fetchGrid(KEY) {
   const G = { lat0: -80, dlat: 10, ny: 17, lon0: -180, dlon: 12, nx: 30 };
   const lats = [], lons = [];
   for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { lats.push(G.lat0 + j * G.dlat); lons.push(G.lon0 + i * G.dlon); }
@@ -1019,14 +1041,15 @@ async function loadGrid(force = false) {
   G.v = {};
   for (const k of GRID_VARS) G.v[k] = arr.map(p => { const v = p.current?.[k]; return Number.isFinite(v) ? v : 0; });
   G.time = arr[0].current?.time;
-  try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), g: G })); } catch {}
-  setGrid(G, new Date());
+  const t = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({ t, g: G })); } catch {}
+  setGrid(G, new Date(t));
 }
 function setGrid(G, when) {
   for (const k in G.v) G.v[k] = Float32Array.from(G.v[k]);
   const n = G.nx * G.ny, u = new Float32Array(n), v = new Float32Array(n);
   for (let i = 0; i < n; i++) { const s = G.v.wind_speed_10m[i], d = G.v.wind_direction_10m[i] * DEG; u[i] = -s * Math.sin(d); v[i] = -s * Math.cos(d); }
-  G.u = u; G.v_ = v; grid = G;
+  G.u = u; G.v_ = v; G.fetched = +when; grid = G;
   setStatus('grid', 'ok', `${n} grid points, model time ${G.time || '?'} UTC (fetched ${fmtTime(when)})`);
   buildField(); buildIsobars(); buildStormCells(); resetWind();
   if (!cloudSrc && S.layers.clouds) buildClouds();
@@ -1202,6 +1225,7 @@ const lGeo = new THREE.BufferGeometry();
 lGeo.setAttribute('position', new THREE.BufferAttribute(L.pos, 3).setUsage(THREE.DynamicDrawUsage));
 lGeo.setAttribute('birth', new THREE.BufferAttribute(L.birth, 1).setUsage(THREE.DynamicDrawUsage));
 lGeo.setAttribute('arrive', new THREE.BufferAttribute(L.arrive, 1).setUsage(THREE.DynamicDrawUsage));
+lGeo.setDrawRange(0, 0);
 const lMat = new THREE.ShaderMaterial({
   uniforms: { now: { value: 0 }, win: { value: 1800 }, px: { value: renderer.getPixelRatio() } },
   vertexShader: /* glsl */`
@@ -1237,9 +1261,18 @@ function addStrike(lat, lon, tms) {
   L.birth[i] = Math.min(nowS, (tms - T0) / 1000); L.arrive[i] = nowS;
   lDirtyLo = Math.min(lDirtyLo, i); lDirtyHi = Math.max(lDirtyHi, i);
   L.recent.push(Date.now());
+  if (L.recent.length > 5000) recentCount(); // the frame loop doesn't run in a hidden tab, so trim here too
+}
+// strikes in the last minute; timestamps arrive in order, so drop old ones from the front
+function recentCount() {
+  const cut = Date.now() - 60e3; let i = 0;
+  while (i < L.recent.length && L.recent[i] <= cut) i++;
+  if (i) L.recent.splice(0, i);
+  return L.recent.length;
 }
 function flushStrikes() {
   if (lDirtyHi < 0) return;
+  lGeo.setDrawRange(0, Math.min(L.count, LMAX)); // the ring fills from 0, so only draw the slots in use
   for (const k of ['position', 'birth', 'arrive']) {
     const a = lGeo.attributes[k], s = a.itemSize; a.clearUpdateRanges?.(); a.addUpdateRange?.(lDirtyLo * s, (lDirtyHi - lDirtyLo + 1) * s); a.needsUpdate = true;
   }
@@ -1262,7 +1295,7 @@ function connectLightning() {
   try { ws = new WebSocket(BLITZ_HOSTS[L.host % BLITZ_HOSTS.length]); } catch (e) { onLightningFail('cannot open socket'); return; }
   L.ws = ws; let opened = false;
   const to = setTimeout(() => { if (!opened) ws.close(); }, 10000);
-  ws.onopen = () => { opened = true; clearTimeout(to); ws.send('{"a":111}'); };
+  ws.onopen = () => { opened = true; clearTimeout(to); L.lastMsg = Date.now(); ws.send('{"a":111}'); };
   ws.onmessage = ev => {
     try {
       const s = typeof ev.data === 'string' ? ev.data : '';
@@ -1329,8 +1362,10 @@ async function loadRadar() {
   const past = meta.radar?.past || []; if (!past.length) throw new Error('no radar frames');
   radar.meta = meta; const last = past[past.length - 1];
   const c = await radarCanvas(meta.host, last.path, 3);
+  const prev = radar.latestTex;
   radar.latestTex = canvasTex(c); radar.latestTex.keep = true; radar.time = new Date(last.time * 1000);
   if (!radar.anim) shells.radar.setTexture(radar.latestTex);
+  if (prev && prev !== radar.latestTex) prev.dispose(); // 'keep' textures are never freed by setTexture, so free the old one here
   setStatus('radar', 'ok', `latest frame ${fmtTime(radar.time)} (${ago(radar.time)})`);
   updateLegend();
 }
@@ -1507,7 +1542,8 @@ async function loadAlerts() {
 function drawAlerts() {
   disposeObj(alertLines); alertLines = null;
   const pos = [], col = [];
-  const W = 8192, H = 4096, c = mkCanvas(W, H), x = c.getContext('2d');
+  // 4096 wide (about 10 km a pixel) is plenty under the sharp outlines; 8192x4096 has no 2D context on iOS Safari
+  const W = Math.min(4096, renderer.capabilities.maxTextureSize), H = W / 2, c = mkCanvas(W, H), x = c.getContext('2d');
   const shown = alerts.filter(a => S.filters.alertTypes[a.cat]);
   for (const a of shown) {
     const [r, g, b] = hex(ALERT_CATS[a.cat][1]);
@@ -2019,19 +2055,25 @@ const slimLaunch = l => l.slim ? l : {
 };
 async function loadLaunches() {
   setStatus('launches', 'loading');
-  let res = null; // Launch Library allows 15 calls an hour, so reuse a recent copy
-  try { const c = JSON.parse(localStorage.getItem('wg-launches') || 'null'); if (c && Date.now() - c.at < 25 * 60e3 && Array.isArray(c.res)) res = c.res; } catch {}
+  let res = null, c = null, stale = ''; // Launch Library allows 15 calls an hour, so reuse a recent copy
+  try { c = JSON.parse(localStorage.getItem('wg-launches') || 'null'); if (!Array.isArray(c?.res)) c = null; } catch {}
+  if (c && Date.now() - c.at < 25 * 60e3) res = c.res;
   if (!res) {
     const until = new Date(Date.now() + 8 * DAY).toISOString();
-    const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&hide_recent_previous=true&net__lte=${encodeURIComponent(until)}`, {}, 30000);
-    res = (js.results || []).map(slimLaunch);
-    try { localStorage.setItem('wg-launches', JSON.stringify({ at: Date.now(), res })); } catch {}
+    try {
+      const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&hide_recent_previous=true&net__lte=${encodeURIComponent(until)}`, {}, 30000);
+      res = (js.results || []).map(slimLaunch);
+      try { localStorage.setItem('wg-launches', JSON.stringify({ at: Date.now(), res })); } catch {}
+    } catch (e) { // rate limited or offline: an older copy is still mostly right (past launches are dropped below)
+      if (!(c && Date.now() - c.at < 3 * DAY)) throw e;
+      res = c.res; stale = ` (list from ${ago(new Date(c.at))}; ${e.message})`;
+    }
   }
   const now = Date.now();
   launches = res.map(slimLaunch).map(l => ({ ...l, kind: 'launch', net: new Date(l.net), lat: isFinite(l.lat) ? l.lat : null, lon: isFinite(l.lon) ? l.lon : null }))
     .filter(l => !isNaN(l.net) && l.net > now - 3 * 3600e3).sort((a, b) => a.net - b.net);
   drawLaunches();
-  setStatus('launches', 'ok', `${pl(launches.length, 'launch', 'launches')} in the coming week`);
+  setStatus('launches', 'ok', `${pl(launches.length, 'launch', 'launches')} in the coming week${stale}`);
 }
 function drawLaunches() {
   const now = Date.now(), list = launches.filter(l => l.lat != null).map(l => ({ ...l, ref: l, shape: 2, size: 10, color: '#c9b6ff', pulse: l.net - now < DAY && l.net > now - 3600e3 }));
@@ -2052,9 +2094,10 @@ function feed(key, fn, force = false) {
 }
 const loadThreatFeed = { gdacs: loadGdacs, wiki: loadWiki, who: loadWho, fcdo: loadTravel, spacewx: loadSpaceWx, sigquakes: loadSigQuakes, launches: loadLaunches };
 function refreshThreats(force = false) {
-  for (const k of ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo']) feed(k, loadThreatFeed[k], force);
-  if (S.layers.launches) feed('launches', loadLaunches, force);
-  if (S.layers.headlines) feed('headlines', loadHeadlines, force);
+  const ps = ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo'].map(k => feed(k, loadThreatFeed[k], force));
+  if (S.layers.launches) ps.push(feed('launches', loadLaunches, force));
+  if (S.layers.headlines) ps.push(feed('headlines', loadHeadlines, force));
+  return ps;
 }
 
 /* ---------- Threat assessment ---------- */
@@ -2084,7 +2127,7 @@ function eventPool() {
   return pool.sort((a, b) => b.rank - a.rank);
 }
 function computeThreat() {
-  const now = Date.now(), dom = [], ok = (...ks) => ks.some(k => status[k]?.state === 'ok');
+  const now = Date.now(), dom = [], ok = (...ks) => ks.some(k => status[k]?.state === 'ok' || (status[k]?.okAt && now - status[k].okAt < 3600e3));
   { // conflict & security
     const c2 = wikiEvents.filter(e => e.cat === 'conflict' && e.day <= 1), n = c2.length, k = c2.reduce((a, e) => a + e.killed, 0);
     const cnt = c => travel.filter(t => t.code === c).length, nAll = cnt('all'), nEss = cnt('essential'), nP = cnt('allParts'), nEP = cnt('essentialParts');
@@ -2898,6 +2941,7 @@ function wantLocal(cc) {
     let J = null;
     try { J = await fetchJSON(localUrl(NEWS_REPO, cc), {}, 15000); }
     catch { if (NEWS_REPO !== NEWS_HOME) try { J = await fetchJSON(localUrl(NEWS_HOME, cc), {}, 15000); } catch {} }
+    if (!J) { e.p = null; e.t = Date.now(); return; } // keep what was loaded before; try again in 10 minutes
     const byKey = new Map();
     for (const [k, v] of Object.entries(J?.places || {})) {
       const place = PLACES.byKey.get(k), list = Array.isArray(v?.[1]) ? v[1] : []; if (!place) continue;
@@ -3824,7 +3868,7 @@ function renderPanel() {
   } else if (currentTab === 'threats') {
     body.innerHTML = renderThreats();
   } else if (currentTab === 'events') {
-    const nowS = (Date.now() - T0) / 1000; let lmin = 0; const cut = Date.now() - 60e3; L.recent = L.recent.filter(t => t > cut); lmin = L.recent.length;
+    const nowS = (Date.now() - T0) / 1000; const lmin = recentCount();
     const st2 = storms.filter(s => (s.kts || 0) >= S.filters.stormMin).sort((a, b) => (b.kts || 0) - (a.kts || 0));
     const big = quakeData.filter(q => q.mag >= Math.max(5, S.filters.quakeMin)).sort((a, b) => b.mag - a.mag).slice(0, 8);
     const al = Object.entries(ALERT_CATS).map(([k, [l, c]]) => [l, c, alerts.filter(a => a.cat === k).length]).filter(a => a[2]);
@@ -3907,10 +3951,13 @@ const srcKey = { fires: 'eonet', volcanoes: 'eonet' };
 Object.assign(lazy, { gdacs: () => feed('gdacs', loadGdacs), conflict: () => feed('wiki', loadWiki), news: () => feed('wiki', loadWiki), outbreaks: () => feed('who', loadWho), travel: () => feed('fcdo', loadTravel), launches: () => feed('launches', loadLaunches), headlines: () => feed('headlines', loadHeadlines) });
 Object.assign(srcKey, { conflict: 'wiki', news: 'wiki', outbreaks: 'who', travel: 'fcdo' });
 async function safe(fn, key) { try { await fn(); } catch (e) { setStatus(key, 'error', e.message); console.warn(key, e); scheduleThreat(); } }
+// one load per source at a time: a second Refresh (or the timer) joins the load already running instead of racing it
+const inflight = {};
+function run(k, fn) { return inflight[k] ||= safe(fn, k).finally(() => { delete inflight[k]; }); }
 function ensure(key) {
   const k = srcKey[key] || key;
-  if (!lazy[key] || loaded.has(k)) return;
-  loaded.add(k); safe(lazy[key], k);
+  if (!lazy[key] || (loaded.has(k) && status[k]?.state !== 'error')) return; // a layer that failed retries when switched back on
+  loaded.add(k); run(k, lazy[key]);
 }
 function setLayer(key, on) {
   S.layers[key] = on; saveSettings();
@@ -3918,6 +3965,7 @@ function setLayer(key, on) {
   if (key === 'lightning') { on ? (L.fails = 0, connectLightning()) : (disconnectLightning(), setStatus('lightning', '', 'off')); }
   if (key === 'satbase') applyBase();
   if (key === 'media' && !on) closeMedia();
+  if (key === 'radar' && !on && radar.anim) stopRadarAnim();
   applyVisibility(); renderPanel(); updateLegend();
 }
 function applyVisibility() {
@@ -3985,7 +4033,13 @@ function updateLegend() {
    ===================================================================== */
 $('#btnPanel').onclick = () => { const p = $('#panel'); p.classList.toggle('hidden'); $('#btnPanel').classList.toggle('on', !p.classList.contains('hidden')); if (!p.classList.contains('hidden') && innerWidth < 760) toggleNews(false); }; // phones have room for one sheet
 $('#btnRotate').onclick = () => { S.autorotate = !S.autorotate; saveSettings(); applyVisibility(); };
-$('#btnRefresh').onclick = () => { toast('Refreshing live data…'); refreshAll(true); };
+$('#btnRefresh').onclick = async () => {
+  const b = $('#btnRefresh'); if (b.disabled) return;
+  b.disabled = true; b.classList.add('busy'); toast('Refreshing live data…', 60e3);
+  try { await refreshAll(true); } finally { b.disabled = false; b.classList.remove('busy'); }
+  const bad = Object.keys(status).filter(k => status[k].state === 'error').length;
+  toast(bad ? `Updated · ${pl(bad, 'source')} failed (see the Sources tab)` : 'Live data updated');
+};
 $('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); currentTab = 'threats'; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'threats')); renderPanel(); };
 const tslider = $('#tslider');
 tslider.oninput = () => { sunOffsetH = +tslider.value; };
@@ -4003,7 +4057,11 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); $('#btnPlay').click(); }
   if (e.key === 'Escape') { popup.hidden = true; removeLabels('pin'); toggleNews(false); }
 });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => {
+  const pr = Math.min(devicePixelRatio, 2); // browser zoom or a move to another screen changes it
+  if (pr !== renderer.getPixelRatio()) { renderer.setPixelRatio(pr); lMat.uniforms.px.value = pr; for (const p of Object.values(pts)) p.material.uniforms.px.value = pr; }
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+});
 if (innerWidth < 760) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); }
 
 const subsolarLbl = (() => { const el = document.createElement('div'); el.className = 'subsolar'; el.title = 'Subsolar point (sun directly overhead)'; return addLabel(el, 0, 0, 'sun', 1.004); })();
@@ -4011,23 +4069,35 @@ const subsolarLbl = (() => { const el = document.createElement('div'); el.classN
 /* =====================================================================
    Refresh cycle
    ===================================================================== */
-async function refreshAll(force = false) {
-  gridPromise = loadGrid(force).catch(e => { setStatus('grid', 'error', e.message); throw e; });
-  gridPromise.catch(() => {});
-  if (S.layers.clouds) safe(loadClouds, 'clouds');
+// auto = the 10-minute timer. It keeps the model grid for an hour (one grid fetch is 510 Open-Meteo calls, and the free
+// tier allows 10,000 a day) and leaves a running radar loop alone. The Refresh button still reloads everything.
+let lastRefresh = Date.now();
+async function refreshAll(force = false, auto = false) {
+  lastRefresh = Date.now();
+  const ps = [];
+  gridPromise = loadGrid(force && !auto, auto ? 60 * 60e3 : 30 * 60e3).catch(e => { setStatus('grid', 'error', e.message); throw e; });
+  gridPromise.catch(() => {}); ps.push(gridPromise);
+  if (S.layers.clouds) ps.push(run('clouds', loadClouds));
   for (const k of ['radar', 'imerg', 'sst', 'aurora', 'storms', 'alerts', 'quakes', 'fires', 'volcanoes']) {
     if (!S.layers[k]) { if (force) loaded.delete(srcKey[k] || k); continue; }
-    if (force || !loaded.has(srcKey[k] || k)) { loaded.add(srcKey[k] || k); safe(lazy[k], srcKey[k] || k); }
+    if (force || !loaded.has(srcKey[k] || k)) { loaded.add(srcKey[k] || k); ps.push(run(srcKey[k] || k, lazy[k])); }
   }
-  refreshThreats(force);
-  if (force) { radar.frames.forEach(f => f.tex.dispose()); radar.frames = []; if (radar.anim) stopRadarAnim(); }
+  ps.push(...(refreshThreats(force) || []));
+  if (force && !auto) { radar.frames.forEach(f => f.tex.dispose()); radar.frames = []; if (radar.anim) stopRadarAnim(); }
+  return Promise.allSettled(ps);
 }
-setInterval(() => refreshAll(true), 10 * 60e3);
+// background tabs and offline browsers skip the timer and catch up when they come back
+setInterval(() => { if (!document.hidden && navigator.onLine !== false) refreshAll(true, true); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine !== false && Date.now() - lastRefresh > 10 * 60e3) refreshAll(true, true); });
+addEventListener('online', () => { toast('Back online: refreshing live data'); refreshAll(true, true); if (S.layers.lightning && !L.ws) { L.fails = 0; connectLightning(); } });
+addEventListener('offline', () => toast('Offline: showing the last data received', 6000));
 
 /* =====================================================================
    Main loop
    ===================================================================== */
-const clock = $('#clock'); let lastT = performance.now(), lastClock = 0, lastEvents = 0;
+const clock = $('#clock'), panelEl = $('#panel'); let lastT = performance.now(), lastClock = 0, lastEvents = 0, windAcc = 0;
+// one bad record in a feed must not stop the globe redrawing: log each failing step once and carry on
+const guard = (k, f) => { try { f(); } catch (e) { if (!guard[k]) { guard[k] = 1; console.error(k, e); } } };
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
@@ -4038,22 +4108,25 @@ function frame(now) {
   if (now - lastClock > 500) {
     lastClock = now;
     const utc = new Date().toISOString().slice(11, 19);
-    clock.textContent = `${utc} UTC · ${L.connected ? L.recent.filter(t => t > Date.now() - 60e3).length + ' strikes/min' : 'lightning offline'}`;
+    clock.textContent = `${utc} UTC · ${L.connected ? recentCount() + ' strikes/min' : 'lightning offline'}`;
     $('#tlabel').innerHTML = sunOffsetH === 0 ? '<b>Live</b> · sun now' : `<b>${date.toISOString().slice(5, 16).replace('T', ' ')} UTC</b> · ${sunOffsetH > 0 ? '+' : ''}${sunOffsetH.toFixed(1)} h`;
-    if (L.recent.length > 20000) L.recent = L.recent.filter(t => t > Date.now() - 60e3);
+    // worldwide lightning never pauses for 90 s, so a silent socket is a dead one (often after sleep or a network change)
+    if (L.ws && Date.now() - L.lastMsg > 90e3 && L.lastMsg) { L.lastMsg = 0; setStatus('lightning', 'loading', 'stream went quiet, reconnecting…'); try { L.ws.close(); } catch {} }
   }
-  if ((currentTab === 'events' && now - lastEvents > 5000) || (currentTab === 'threats' && now - lastEvents > 60000)) { lastEvents = now; renderPanel(); }
-  stepFly(now); if (!fly) { controls.update(); stepZoom(dt); }
+  if (!panelEl.classList.contains('hidden') && ((currentTab === 'events' && now - lastEvents > 5000) || (currentTab === 'threats' && now - lastEvents > 60000))) { lastEvents = now; guard('panel', renderPanel); }
+  stepFly(now); if (!fly) { controls.update(dt); stepZoom(dt); } // dt keeps auto-rotate the same speed on 120 Hz screens
   const d = camera.position.length();
   controls.rotateSpeed = clamp((d - 1) * 0.45, 0.02, 1); // dragging moves the ground at about the speed of the pointer
+  controls.autoRotateSpeed = 0.35 * clamp((d - 1) / 2.3, 0.03, 1); // and auto-rotate slows down near the ground
   camera.near = clamp((d - 1) * 0.3, 0.0008, 0.1); camera.updateProjectionMatrix();
-  newsTick(now);
-  stepWind(dt);
+  guard('news', () => newsTick(now));
+  // wind trails advance one slot a step, so step at most ~75 times a second: same trail length on 60 and 120 Hz screens
+  windAcc += dt; if (windAcc >= 1 / 75) { const st = Math.min(windAcc, 0.1); windAcc = 0; guard('wind', () => stepWind(st)); }
   const tS = (Date.now() - T0) / 1000;
   flushStrikes(); lMat.uniforms.now.value = tS; lMat.uniforms.win.value = S.filters.lightningWindow * 60;
   auroraMat.uniforms.time.value = tS; for (const p of Object.values(pts)) p.material.uniforms.time.value = tS;
   renderer.render(scene, camera);
-  updateLabels(); updateCityLabels(now);
+  guard('labels', () => { updateLabels(); updateCityLabels(now); });
 }
 
 /* =====================================================================
@@ -4063,7 +4136,7 @@ function frame(now) {
   renderPanel(); applyVisibility(); applyOpacity(); updateLegend();
   requestAnimationFrame(frame);
   try { await loadEarth(); }
-  catch (e) { setStatus('textures', 'error', e.message); $('#loadmsg').textContent = 'Could not load Earth imagery (' + e.message + '). Check your connection.'; }
+  catch (e) { setStatus('textures', 'error', e.message); toast('Could not load Earth imagery (' + e.message + '). Check your connection and reload.', 12000); }
   $('#loader').classList.add('done');
   if (S.layers.satbase) applyBase();
   if (S.layers.borders) ensure('borders');
@@ -4071,7 +4144,10 @@ function frame(now) {
   for (const k of ['radar', 'imerg', 'sst', 'aurora', 'storms', 'alerts', 'quakes', 'fires', 'volcanoes', 'clouds']) if (S.layers[k]) loaded.add(srcKey[k] || k);
   if (S.layers.lightning) connectLightning();
   gridPromise.then(() => { updateLegend(); renderPanel(); }).catch(() => {});
-})();
+})().catch(e => console.error('boot', e));
+// three.js already restores the context; this tells the viewer what happened
+let ctxLostT; canvas.addEventListener('webglcontextlost', () => { toast('Graphics were reset by the browser. Restoring…', 8000); ctxLostT = setTimeout(() => toast('Graphics could not be restored. Reload the page to continue.', 60000), 8000); });
+canvas.addEventListener('webglcontextrestored', () => { clearTimeout(ctxLostT); toast('Graphics restored'); });
 window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat() { return threat; }, get top() { return threatTop; },
   get data() { return { gdacsData, wikiEvents, whoData, whoPts, travel, launches, sigQuakes, spaceWx }; }, pts, flyTo, zoomBy, pick: pickGlobe, camPos: () => camera.position.toArray(),
   get news() { return { data: newsData, scope: newsScopeNow, sel: newsSel }; },
