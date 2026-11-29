@@ -25,7 +25,7 @@ You can also just double-click `index.html`; everything works except that some b
 - Capitals are marked with a gold star. Click a capital, city, state or province name to fly there and read its news.
 - Search box flies to any city.
 - Bottom slider moves the sun ±24 h (lighting, terminator, twilight); ▶ animates a day cycle.
-- Keys: R auto-rotate, L layer panel, T threat assessment, N news list, M event media window, + and - zoom, Space day cycle, Esc close popups.
+- Keys: R auto-rotate, L layer panel, T threat assessment, N news list, M event media window, + (or =) and - zoom, Space day cycle, Esc closes the place popup and the news list, ? shows them all.
 
 ## Layers
 
@@ -34,7 +34,8 @@ You can also just double-click `index.html`; everything works except that some b
 | Clouds (infrared satellite) | NOAA GMGSI global mosaic via nowCOAST; fallback NASA GIBS GOES-East/West + Himawari; fallback model cloud cover | ~hourly / 10 min |
 | Radar precipitation (+ 2 h loop) | RainViewer | ~10 min |
 | Global precipitation | NASA GPM IMERG via GIBS | ~4-6 h delay |
-| Wind flow, temperature, humidity, pressure isobars + H/L, gusts, CAPE, model thunderstorm cells | Open-Meteo (510-point global grid, cached 30 min) | hourly model |
+| Wind flow, temperature, humidity, pressure isobars + H/L, gusts, CAPE, model thunderstorm cells | Open-Meteo (510-point global grid, cached 30 min; the automatic refresh keeps it an hour) | hourly model |
+| Click-for-forecast popup, place search | Open-Meteo forecast and geocoding APIs | hourly model |
 | Lightning strikes | Blitzortung.org live websocket (non-commercial use) | seconds |
 | Tropical cyclones + tracks | NASA EONET, GDACS fallback | hours |
 | Severe weather alerts | US National Weather Service | minutes |
@@ -74,11 +75,11 @@ Each feed loads on its own. If one is down, the others still show, the score use
 
 The ticker in the top bar follows what you are looking at. Zoomed out, it shows world headlines. Zoom in to about continent height and it switches to that region (Africa, Asia, Europe, the Middle East, North America including Central America and the Caribbean, South America, or Oceania), then to the country, then to the state or province, and closest in to the city. When you zoom with the mouse or a pinch, the news follows the place you zoomed toward; after a drag it follows the middle of the screen. Headlines less than an hour old are marked **Breaking**. Click the ticker (or press **N**) for the full list, with links to the articles and buttons to jump back out to the state, country, region or world. A place with little news of its own also shows more from the state or country around it.
 
-Browsers can't read most news sites' RSS feeds directly, because those sites don't allow cross-site requests. So a scheduled GitHub Actions job in this repository ([`.github/workflows/news.yml`](.github/workflows/news.yml), running [`scripts/build-news.mjs`](scripts/build-news.mjs)) collects about 60 feeds every 15 minutes: BBC, Al Jazeera, The Guardian, NPR, DW, France 24 and UN News for world news, plus regional desks and national outlets such as AllAfrica, Premium Times, The Hindu, Dawn, Yonhap, The Japan Times, The Local, Kyiv Independent, Global News, MercoPress, ABC and RNZ. It writes `news.json` (the last three days, deduplicated) to the `news-data` branch, and the page reads it from raw.githubusercontent.com. Each headline is placed by the countries, cities, leaders and regions it names, falling back to the outlet's home country, so a few land in the wrong place.
+Browsers can't read most news sites' RSS feeds directly, because those sites don't allow cross-site requests. So a scheduled GitHub Actions job in this repository ([`.github/workflows/news.yml`](.github/workflows/news.yml), running [`scripts/build-news.mjs`](scripts/build-news.mjs)) collects about 60 feeds every 15 minutes (GitHub drops frequent scheduled runs when it is busy, so each run loops for about two hours and the schedule only starts the next loop): BBC, Al Jazeera, The Guardian, NPR, DW, France 24 and UN News for world news, plus regional desks and national outlets such as AllAfrica, Premium Times, The Hindu, Dawn, Yonhap, The Japan Times, The Local, Kyiv Independent, Global News, MercoPress, ABC and RNZ. It writes `news.json` (the last three days, deduplicated) to the `news-data` branch, and the page reads it from raw.githubusercontent.com. Each headline is placed by the countries, cities, leaders and regions it names, falling back to the outlet's home country, so a few land in the wrong place.
 
 ### Cities, states and provinces
 
-The same job also runs Google News searches for headlines that name about 1,200 places in their title: every capital, each country's five largest cities, every city of over a million people, and the states and provinces of 18 large countries. It runs 40 searches each time, oldest first, so capitals are refreshed about every 6 hours and other places about every 12, and writes them to `local/<country code>.json` on the `news-data` branch. The page adds those to the headlines from the news sites above that name the place. Google News sometimes refuses searches from GitHub's shared servers for a while; the job then keeps the previous results and carries on next time.
+The same job also runs Google News searches for headlines that name about 1,200 places in their title: every capital, each country's five largest cities, every city of over a million people, and the states and provinces of 18 large countries. It runs 40 searches each time, oldest first, so capitals are refreshed about every 6 hours and other places about every 12, keeps each place's headlines for a week, and writes them to `local/<country code>.json` on the `news-data` branch. The page adds those to the headlines from the news sites above that name the place. Google News sometimes refuses searches from GitHub's shared servers for a while; the job then keeps the previous results and carries on next time.
 
 The places come from `data/places.json`: 240 capitals, about 5,500 cities and 2,600 states and provinces from [GeoNames](https://www.geonames.org/) (CC BY 4.0), plus a grid of towns used to tell which state or province a point is in. The capitals are also built into the page so the stars show at once; the rest loads the first time you zoom in to country height. To rebuild it, run "Build places data" from the Actions tab: it pushes a fresh `data/places.json` and `data/local-queries.json` (the list of searches) to the `places-update` branch, ready to merge through a pull request. You can also run `node scripts/build-places.mjs data/places.json` on any machine that can reach download.geonames.org.
 
@@ -95,10 +96,19 @@ Click an event on the globe or in the Threats or Events list and a small picture
 
 The pop-out window has no web address of its own, and YouTube's player will not play without one, so there the stream plays through [`tv.html`](tv.html), a small page in this repository that only holds the player. A channel that is not live at the moment shows YouTube's own message; pick another channel below the picture.
 
+## Tests
+
+`tests/smoke.mjs` loads the page in headless Chromium with every live feed replaced by a small fixture and checks that it starts, scores the threat level, shows the ticker, and logs no errors. It runs on pull requests (`.github/workflows/smoke.yml`). To run it yourself: `npm i --no-save playwright three@0.160.0 && npx playwright install chromium && node tests/smoke.mjs`.
+
+## Credits and licences
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Places from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Borders and country names from Natural Earth (public domain). Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS/Worldview, EONET, SDO), ESA/NASA SOHO, NOAA (GMGSI, SWPC, NWS) and USGS. Disaster alerts from GDACS, outbreak reports from WHO. World events text from Wikipedia (CC BY-SA 4.0). UK travel advice contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Radar from RainViewer. Lightning data © Blitzortung.org contributors, for non-commercial use. Launches from The Space Devs Launch Library 2. News headlines and photos belong to their publishers and link back to the original articles.
+
 ## Notes
 
 - The model grid is coarse (about 10° x 12°) to stay inside Open-Meteo's free rate limits, so wind and temperature show the large-scale pattern, not local detail.
-- Settings (layers, filters, units) are remembered in your browser.
+- Settings (layers, filters, units, the panel and its tab) are remembered in your browser. Units start as imperial in US English browsers.
+- The automatic refresh every 10 minutes pauses while the tab is hidden or offline and catches up when you come back. The ↻ button reloads everything and says which sources failed.
 - The first visit reads every country page of the UK travel advice (about 225 small requests). Later visits only fetch countries whose advice changed.
 - Launch Library allows 15 requests an hour, so launches are cached for 25 minutes. The webcast list for each launch (only in its own record) is fetched when you open it and kept for an hour.
 - Suomi NPP's VIIRS stopped sending images on 2 November 2026, so the satellite base map and the event window use NOAA-21, with NOAA-20 as the fallback.

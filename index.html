@@ -541,7 +541,7 @@ const SOURCES = {
   clouds: ['Clouds', 'NOAA GMGSI global IR mosaic, NASA GIBS GOES/Himawari'],
   radar: ['Radar', 'RainViewer global radar composite'],
   imerg: ['Global precipitation', 'NASA GPM IMERG via GIBS'],
-  grid: ['Weather model grid', 'Open-Meteo (wind, temperature, pressure, humidity, CAPE)'],
+  grid: ['Weather model grid', 'Open-Meteo (wind, temperature, pressure, humidity, CAPE; also the point forecast and place search)'],
   lightning: ['Lightning', 'Blitzortung.org live network'],
   storms: ['Tropical cyclones', 'NASA EONET, GDACS fallback'],
   alerts: ['Severe weather alerts', 'US National Weather Service'],
@@ -558,7 +558,7 @@ const SOURCES = {
   fcdo: ['Travel advice', 'UK Foreign, Commonwealth & Development Office via GOV.UK'],
   spacewx: ['Space weather', 'NOAA SWPC storm scales and Kp index'],
   launches: ['Rocket launches', 'The Space Devs Launch Library 2'],
-  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 50 national and regional news sites, plus Google News searches for about 950 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job'],
+  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job'],
   places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in'],
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
 };
@@ -3313,7 +3313,7 @@ function spark(h) {
   <path d="${path}" fill="none" stroke="#ffd25c" stroke-width="2" stroke-linejoin="round"/>
   <text x="4" y="10" fill="#e8eefc" font-size="10">${U.tempN(mx)}</text><text x="4" y="${H - 18}" fill="#8e9bb8" font-size="10">${U.tempN(mn)}</text>
   ${[0, Math.floor(n / 2), n - 1].map(i => `<text x="${sx(i)}" y="${H + 12}" fill="#8e9bb8" font-size="9.5" text-anchor="${i ? i === n - 1 ? 'end' : 'middle' : 'start'}">${sparkHour(times[i])}</text>`).join('')}</svg>
-  <div class="note"><span style="color:#ffd25c">━</span> temperature &nbsp; <span style="color:#5cc8ff">▮</span> chance of rain</div>`;
+  <div class="note"><span style="color:#ffd25c">━</span> temperature &nbsp; <span style="color:#5cc8ff">▮</span> chance of rain · forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></div>`;
 }
 
 /* =====================================================================
@@ -3970,7 +3970,8 @@ function renderPanel() {
       <h4>Jump to</h4><div class="seg">${[['N. America', 40, -100], ['S. America', -15, -60], ['Europe', 50, 12], ['Africa', 5, 20], ['Asia', 30, 100], ['Oceania', -25, 140], ['Arctic', 80, 0], ['Antarctica', -80, 0]].map(([n, a, o]) => `<button data-fly="${a},${o},2.6">${n}</button>`).join('')}</div>`;
   } else {
     body.innerHTML = `<h4>Data sources</h4>${Object.entries(SOURCES).map(([k, [n, d]]) => `<div class="src">${sdot(k)}<div><b>${n}</b></div><small>${status[k]?.msg ? status[k].msg + ' · ' : ''}${d}${status[k]?.t ? ' · checked ' + fmtTime(status[k].t) : ''}</small></div>`).join('')}
-      <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>`;
+      <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 to 60 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>
+      <p class="note">Licences: weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0); world events text from Wikipedia (CC BY-SA 4.0); UK travel advice contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS, EONET), NOAA and USGS. Borders from Natural Earth (public domain). Disaster alerts © GDACS; outbreak reports © WHO.</p>`;
   }
   body.scrollTop = st; renderStatus2();
   if (fk) body.querySelector(fk)?.focus({ preventScroll: true });
