@@ -3302,7 +3302,7 @@ async function openWeather(lat, lon, name = null) {
   openPopup(`<div class="pp-h"><div><h3>${esc(place)}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div>${body}${extra}${threatNearHTML(lat, lon)}`);
 }
 // Open-Meteo's hourly times are the place's wall clock with no offset, so read them as UTC to format them
-const sparkHour = s => { const d = s && new Date(s + 'Z'); return d && !isNaN(d) ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) : ''; };
+const sparkHour = s => { const d = s && new Date(s + 'Z'); return d && !isNaN(d) ? d.toLocaleTimeString([], { hour: 'numeric', timeZone: 'UTC' }) : ''; };
 function spark(h) {
   const T = h.temperature_2m || [], P = h.precipitation_probability || [], n = T.length; if (!n) return '';
   const W = 300, H = 70, mn = Math.min(...T), mx = Math.max(...T), sx = i => 4 + i / (n - 1) * (W - 8), sy = v => 8 + (1 - (v - mn) / ((mx - mn) || 1)) * (H - 28);
