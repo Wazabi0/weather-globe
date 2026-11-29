@@ -1,0 +1,151 @@
+// Smoke test: loads index.html in headless Chromium with every network feed mocked,
+// then checks the page boots cleanly. Run: node tests/smoke.mjs   (needs `playwright`
+// and `three@0.160.0` installed, e.g. `npm i --no-save playwright three@0.160.0`).
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = process.env.ROOT || join(dirname(fileURLToPath(import.meta.url)), '..');
+const THREE_DIR = process.env.THREE_DIR || dirname(dirname(createRequire(import.meta.url).resolve('three'))); // node_modules/three
+const now = Date.now(), iso = t => new Date(t).toISOString(), H = 3600e3;
+
+// ---------- static server for the repo ----------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const server = createServer(async (req, res) => {
+  try { const p = join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname)); res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(await readFile(p.endsWith('/') ? p + 'index.html' : p)); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+// ---------- fixtures (minimal shapes the page reads) ----------
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const grid = Array.from({ length: 17 * 30 }, () => ({ current: { time: iso(now).slice(0, 16), temperature_2m: 15, relative_humidity_2m: 60, pressure_msl: 1013, cloud_cover: 50, precipitation: 0, weather_code: 1, wind_speed_10m: 5, wind_direction_10m: 270, wind_gusts_10m: 8, cape: 100 } }));
+const gdacs = { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [140, 36] }, properties: { eventtype: 'EQ', eventid: 1, alertlevel: 'Orange', name: 'Earthquake in Japan', eventname: '', country: 'Japan', iscurrent: 'true', fromdate: iso(now - 6 * H).slice(0, 19), todate: iso(now - H).slice(0, 19), datemodified: iso(now - H).slice(0, 19), severitydata: { severitytext: 'Magnitude 6.4M, Depth:10km' }, url: { report: 'https://www.gdacs.org/report.aspx?eventid=1' } } }] };
+const sigQuakes = { features: [{ geometry: { coordinates: [140.1, 36.1, 10] }, properties: { mag: 6.4, place: 'near Tokyo, Japan', time: now - 6 * H, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/us7000test', alert: 'yellow', tsunami: 0, sig: 700 } }] };
+const scales = { 0: { DateStamp: iso(now).slice(0, 10), TimeStamp: '12:00:00', G: { Scale: '1', Text: 'minor' }, S: { Scale: '0', Text: 'none' }, R: { Scale: '0', Text: 'none' } }, 1: { G: { Scale: '0' } }, 2: { G: { Scale: '0' } }, 3: { G: { Scale: '0' } } };
+const kp = [['time_tag', 'Kp', 'a_running', 'station_count'], [iso(now - 3 * H).replace('T', ' ').slice(0, 19), '3.33', '18', '8']];
+const who = { value: [{ Title: 'Mpox - Testland', PublicationDate: iso(now - 2 * 86400e3), UrlName: '2026-DON999', DonId: 'DON999' }] };
+const wikiHtml = '<div class="current-events-content"><p>Armed conflicts and attacks</p><ul><li><a href="/wiki/Kyiv" title="Kyiv">Kyiv</a>: a drone strike kills three people in the city centre. <a class="external" href="https://example.com/r">(Reuters)</a></li></ul></div>';
+const wikiCoords = { query: { pages: [{ title: 'Kyiv', coordinates: [{ lat: 50.45, lon: 30.52, type: 'city', globe: 'earth' }] }] } };
+const fcdoIndex = { links: { children: [{ title: 'France travel advice', details: { country: { slug: 'france', name: 'France' } }, api_path: '/api/content/foreign-travel-advice/france', public_updated_at: '2026-01-01T00:00:00Z' }] } };
+const fcdoPage = { details: { alert_status: [] } };
+const topo = { type: 'Topology', transform: { scale: [1, 1], translate: [0, 0] }, arcs: [[[0, 0], [10, 0], [0, 10], [-10, 0], [0, -10]]], objects: { countries: { type: 'GeometryCollection', geometries: [{ type: 'Polygon', arcs: [[0]], id: '999', properties: { name: 'Testland' } }] } } };
+const launches = { results: [{ id: 'l1', name: 'Falcon 9 | Test', net: iso(now + 30 * H), status: { abbrev: 'Go', name: 'Go for Launch' }, launch_service_provider: { name: 'SpaceX' }, pad: { name: 'SLC-40', latitude: '28.56', longitude: '-80.57', location: { name: 'Cape Canaveral, FL, USA' } }, mission: { orbit: { name: 'LEO' }, description: 'Test' } }] };
+const d0 = new Date(now), TODAY_PAGE = `Portal:Current_events/${d0.getUTCFullYear()}_${d0.toLocaleString('en', { month: 'long', timeZone: 'UTC' })}_${d0.getUTCDate()}`;
+const HEADLINE = 'Floods hit Kenya as heavy rain continues';
+const news = { v: 1, generated: iso(now - 600e3), sources: [{ id: 'bbc', name: 'BBC', regions: ['WORLD'], country: null, ok: true, n: 1 }], items: [{ t: HEADLINE, u: 'https://example.com/a', s: [0], p: Math.round(now / 1e3) - 600 }] };
+const radar = { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: Math.round(now / 1e3) - 600, path: '/v2/radar/test' }] } };
+const aurora = { 'Forecast Time': iso(now), coordinates: [[0, 70, 10], [180, -70, 5]] };
+
+// [host/path regex, body or fn(url)]; first match wins
+const MOCKS = [
+  [/api\.open-meteo\.com\/v1\/forecast/, grid],
+  [/gdacs\.org\/gdacsapi\/api\/events\/geteventlist\//, gdacs],
+  [/earthquake\.usgs\.gov\/.*significant_week/, sigQuakes],
+  [/earthquake\.usgs\.gov\/.*summary\//, { features: [] }],
+  [/services\.swpc\.noaa\.gov\/products\/noaa-scales/, scales],
+  [/services\.swpc\.noaa\.gov\/products\/noaa-planetary-k-index/, kp],
+  [/services\.swpc\.noaa\.gov\/json\/ovation_aurora_latest/, aurora],
+  [/who\.int\/api\/news\/diseaseoutbreaknews/, who],
+  [/en\.wikipedia\.org\/w\/api\.php.*action=parse/, u => (new URL(u).searchParams.get('page') === TODAY_PAGE ? { parse: { text: wikiHtml } } : { error: { code: 'missingtitle' } })],
+  [/en\.wikipedia\.org\/w\/api\.php.*action=query/, wikiCoords],
+  [/gov\.uk\/api\/content\/foreign-travel-advice\/.+/, fcdoPage],
+  [/gov\.uk\/api\/content\/foreign-travel-advice/, fcdoIndex],
+  [/ll\.thespacedevs\.com\/2\.2\.0\/launch\/upcoming/, launches],
+  [/raw\.githubusercontent\.com\/.*\/news-data\/news\.json/, news],
+  [/raw\.githubusercontent\.com\/.*\/news-data\/local\//, { v: 1, places: {} }],
+  [/eonet\.gsfc\.nasa\.gov\/api\/v3\/events/, { events: [] }],
+  [/api\.weather\.gov\/alerts\/active/, { features: [] }],
+  [/api\.rainviewer\.com\/public\/weather-maps\.json/, radar],
+  [/cdn\.jsdelivr\.net\/npm\/world-atlas@/, topo],
+];
+const IMAGE_HOSTS = /(cdn\.jsdelivr\.net\/npm\/three-globe@|gibs\.earthdata\.nasa\.gov|nowcoast\.noaa\.gov|tilecache\.rainviewer\.com)/;
+
+// ---------- run ----------
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const errors = [], unmocked = new Set(), fail = m => { throw new Error(m); };
+page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+
+await page.routeWebSocket(/blitzortung\.org/, ws => { ws.onMessage(() => {}); }); // opens, never sends strikes
+await page.route('**/*', async route => {
+  const url = route.request().url();
+  if (url.startsWith(BASE)) return route.continue();
+  const three = /cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\/(.+)$/.exec(url);
+  if (three) return route.fulfill({ contentType: 'text/javascript', body: await readFile(join(THREE_DIR, three[1])) });
+  if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return route.fulfill({ contentType: 'text/css', body: '' });
+  if (IMAGE_HOSTS.test(url)) return route.fulfill({ contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } });
+  const m = MOCKS.find(([re]) => re.test(url));
+  if (m) return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(typeof m[1] === 'function' ? m[1](url) : m[1]) });
+  unmocked.add(url.split('?')[0]); return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+});
+
+const checks = [];
+const check = async (name, fn) => { try { await fn(); checks.push(['ok', name]); } catch (e) { checks.push(['FAIL', name + ': ' + e.message]); } };
+try {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto(BASE + 'index.html');
+  await check('loader hides', () => page.waitForSelector('#loader.done', { state: 'attached', timeout: 20000 }));
+  await check('threat badge scores', async () => {
+    await page.waitForFunction(() => !/Loading|Unavailable/.test(document.querySelector('#threatBtn b').textContent), null, { timeout: 20000 });
+    const s = await page.evaluate(() => window.__wg.threat?.score); if (!Number.isFinite(s)) fail('score ' + s);
+    // locks the calibration for these fixtures: update only when the scoring is changed on purpose
+    if (Math.abs(s - 16.19) > 0.5) fail(`score ${s.toFixed(2)}, expected about 16.19 (Guarded)`);
+    console.log('threat', s.toFixed(2), await page.textContent('#threatBtn b'), JSON.stringify(await page.evaluate(() => window.__wg.threat.dom.map(d => [d.key, d.have, +d.score.toFixed(2)]))));
+  });
+  await check('news ticker shows the headline', async () => {
+    await page.waitForFunction(h => document.querySelector('#newsBtn .nb-txt').textContent === h, HEADLINE, { timeout: 20000 });
+    if (await page.locator('#newsBtn.off').count()) fail('ticker still .off');
+  });
+  await check('feeds report ok', async () => {
+    await page.waitForFunction(() => ['grid', 'gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo', 'launches', 'headlines', 'textures', 'borders'].every(k => window.__wg.status[k]?.state === 'ok'), null, { timeout: 20000 })
+      .catch(async () => fail(JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(window.__wg.status).map(([k, v]) => [k, v.state + ' ' + v.msg]))))));
+  });
+  await check('__wg data parsed', async () => {
+    const d = await page.evaluate(() => { const D = window.__wg.data; return { g: D.gdacsData.length, q: D.sigQuakes.length, w: D.wikiEvents.length, who: D.whoData.length, l: D.launches.length, k: D.wikiEvents[0]?.killed }; });
+    if (d.g !== 1 || d.q !== 1 || d.w !== 1 || d.who !== 1 || d.l !== 1) fail(JSON.stringify(d));
+    if (d.k !== 3) fail('casualties parsed as ' + d.k);
+  });
+  await check('flyTo / zoomBy / pick', async () => {
+    await page.evaluate(() => window.__wg.flyTo(48.8, 2.3, 2.2, 300));
+    await page.waitForFunction(() => Math.abs(Math.hypot(...window.__wg.camPos()) - 2.2) < 0.02, null, { timeout: 15000 }).catch(() => {});
+    const r = await page.evaluate(() => { const p = window.__wg.camPos(), d = Math.hypot(...p); const c = window.__wg.pick(innerWidth / 2, innerHeight / 2); return { d, c }; });
+    if (Math.abs(r.d - 2.2) > 0.05) fail('camera distance ' + r.d);
+    if (!r.c || Math.abs(r.c.lat - 48.8) > 3 || Math.abs(r.c.lon - 2.3) > 3) fail('pick at centre ' + JSON.stringify(r.c));
+    const before = r.d; await page.evaluate(() => window.__wg.zoomBy(0.5));
+    await page.waitForFunction(b => Math.hypot(...window.__wg.camPos()) < b - 0.3, before, { timeout: 15000 }).catch(() => {});
+    const after = await page.evaluate(() => Math.hypot(...window.__wg.camPos())); if (!(after < before)) fail(`zoomBy did not zoom in (${before} -> ${after})`);
+  });
+  await check('pure helpers', async () => {
+    const r = await page.evaluate(() => {
+      const f = window.__wg.fn, out = {};
+      const ss = f.subsolar(new Date('2026-06-21T12:00:00Z')); out.solstice = Math.abs(ss.lat - 23.44) < 0.5;
+      out.london_paris = Math.abs(f.gcDist(51.507, -0.128, 48.857, 2.352) - 344) < 5;
+      out.wrap = f.wrapLon(190) === -170;
+      out.kills = f.casualties('A drone strike kills three people').killed === 3;
+      out.toll = f.casualties('The death toll rises to 1,240').killed === 1240;
+      out.pager = f.quakeSev({ mag: 7, alert: 'red' }) === 98;
+      out.marine = f.alertCat('Hurricane Force Wind Warning') === 'other' && f.alertCat('Hurricane Warning') === 'tropical';
+      out.level = f.levelOf(16.2)[1] === 'Guarded';
+      out.safeUrl = f.safeUrl('javascript:alert(1)') === null && f.safeUrl('https://a.b/c') === 'https://a.b/c';
+      out.esc = f.esc('<img src=x onerror=1>') === '&lt;img src=x onerror=1&gt;';
+      out.tc = f.tcKey('Super Typhoon Fung-Wong') === f.tcKey('FUNG-WONG-25');
+      // a country that crosses 180°: points far away must not hit it, points on either side of the line must
+      const C = f.buildCountries({ type: 'Topology', transform: { scale: [1, 1], translate: [0, 0] }, arcs: [[[170, 60], [-340, 0], [0, 10], [340, 0], [0, -10]]],
+        objects: { countries: { type: 'GeometryCollection', geometries: [{ type: 'Polygon', arcs: [[0]], id: '1', properties: { name: 'Dateland' } }] } } });
+      out.antimeridian = !f.countryAt(C, 65, 0) && f.countryAt(C, 65, 175)?.name === 'Dateland' && f.countryAt(C, 65, -175)?.name === 'Dateland';
+      return out;
+    });
+    const bad = Object.entries(r).filter(([, v]) => !v).map(([k]) => k); if (bad.length) fail(bad.join(', '));
+  });
+  await check('no unmocked requests', () => { if (unmocked.size) fail([...unmocked].join(', ')); });
+  await check('no console errors', () => { if (errors.length) fail(errors.join(' | ')); });
+} finally { await browser.close(); server.close(); }
+
+for (const [s, n] of checks) console.log(`${s.padEnd(4)} ${n}`);
+process.exit(checks.some(c => c[0] === 'FAIL') ? 1 : 0);

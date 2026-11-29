@@ -184,6 +184,10 @@ async function pool(list, n, fn) { // n sites in parallel, one request at a time
 
 /* ---------- collect ---------- */
 const now = Date.now();
+// first-seen times from the previous news.json, so a story dated in the future keeps its time instead of
+// becoming "just now" (and Breaking) again on every run
+const prevP = new Map();
+try { for (const x of JSON.parse(await readFile(process.env.NEWS_PREV || 'prev/news.json', 'utf8')).items || []) if (x.p) prevP.set(x.u, x.p); } catch {}
 const results = await pool(FEEDS, CONCURRENCY, async ([id, name, url, regions, country]) => {
   const t0 = Date.now();
   try { const items = parseFeed(await get(url)); return { id, name, regions, country, ok: items.length > 0, err: items.length ? '' : 'no items found', items, ms: Date.now() - t0 }; }
@@ -197,10 +201,11 @@ results.forEach((r, si) => {
   for (const it of r.items) {
     if (kept >= PER_FEED) break;
     let t = it.t;
-    if (t != null && t > now + 10 * 60e3) t = now; // feeds with clocks in the future
+    const u = cleanUrl(it.link);
+    if (t != null && t > now + 10 * 60e3) t = (prevP.get(u) ?? Math.round(now / 1000)) * 1000; // feeds with clocks in the future
     if (t != null && now - t > MAX_AGE_H * 3600e3) continue;
     if (t == null && kept >= 10) continue;
-    const u = cleanUrl(it.link), k2 = titleKey(it.title), dup = byKey.get(u) || byKey.get(k2);
+    const k2 = titleKey(it.title), dup = byKey.get(u) || byKey.get(k2);
     if (dup) { if (!dup.s.includes(si)) dup.s.push(si); continue; }
     const rec = { t: clip(it.title, 220), u, s: [si], p: t == null ? null : Math.round(t / 1000), d: clip(it.desc, 160), i: it.img };
     if (!rec.d || titleKey(rec.d).startsWith(k2.slice(0, 40))) delete rec.d;
@@ -243,8 +248,9 @@ async function localNews() {
   for (const { q: [key, query, ed] } of due.slice(0, perRun)) {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-${ed}&gl=${ed}&ceid=${ed}:en`;
     try {
-      const list = [], seen = new Set();
-      for (const it of parseFeed(await get(url))) {
+      const list = [], seen = new Set(), xml = await get(url);
+      if (!/<(rss|feed|rdf:RDF)\b/i.test(xml)) throw new Error('not a feed'); // a consent or captcha page must not wipe the place's list
+      for (const it of parseFeed(xml)) {
         const p = it.t == null ? null : Math.round(Math.min(it.t, now) / 1000);
         if (p == null || p < minP) continue;
         const src = it.src || '', title = clip(src && it.title.endsWith(' - ' + src) ? it.title.slice(0, -src.length - 3) : it.title, 220);
@@ -252,6 +258,8 @@ async function localNews() {
         const k2 = titleKey(title); if (seen.has(k2)) continue; seen.add(k2);
         list.push([title, it.link, src, p]);
       }
+      // searches cover 3 days but a place keeps a week: carry over the older items the new search no longer returns
+      for (const x of prev.get(key)?.[1] || []) if (Array.isArray(x) && x[3] >= minP && !seen.has(titleKey(x[0]))) { seen.add(titleKey(x[0])); list.push(x); }
       list.sort((a, b) => b[3] - a[3]); list.length = Math.min(list.length, LOCAL_KEEP);
       prev.set(key, [nowS, list]); okN++; streak = 0; kept += list.length;
     } catch (e) {

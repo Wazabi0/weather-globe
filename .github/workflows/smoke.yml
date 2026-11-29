@@ -1,0 +1,28 @@
+# Loads index.html in headless Chromium with every live feed mocked (tests/smoke.mjs)
+name: Smoke test
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'tv.html', 'data/places.json', 'tests/**', '.github/workflows/smoke.yml']
+  pull_request:
+    paths: ['index.html', 'tv.html', 'data/places.json', 'tests/**', '.github/workflows/smoke.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and three.js (no package.json in this repo)
+        run: |
+          npm i --no-save --no-package-lock playwright@1.49.1 three@0.160.0
+          npx playwright install --with-deps chromium
+      - run: node tests/smoke.mjs

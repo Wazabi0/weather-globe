@@ -142,6 +142,7 @@ select{background:#141c2e;border:1px solid var(--line);border-radius:8px;padding
 .pin{width:18px;height:18px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 3px rgba(92,200,255,.6),0 0 14px rgba(92,200,255,.9)}
 #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);z-index:20;transition:opacity .8s}
 #loader.done{opacity:0;pointer-events:none}
+.ibtn.busy{animation:spin2 1s linear infinite}
 .spin{width:44px;height:44px;border-radius:50%;border:3px solid rgba(92,200,255,.2);border-top-color:var(--accent);animation:spin2 1s linear infinite}
 @keyframes spin2{to{transform:rotate(360deg)}}
 #loadmsg{color:var(--muted)}
@@ -346,7 +347,35 @@ body.pipwin{background:var(--panel-solid)}
   .pip-tabs small{display:none}
   [data-pip="size"]{display:none}
 }
+/* review pass: keyboard focus, reduced motion, touch sizes and the notch */
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+button.chip{font-size:inherit;line-height:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.livedot,.sdot.loading,.ibtn.busy{animation:none}}
+@media (pointer:coarse){
+  .search input,select{font-size:16px} /* below 16px iOS zooms the whole page on focus */
+  .x,.pip-b{min-width:40px;min-height:40px}
+  input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
+  #timebar .ibtn{height:40px!important;min-width:40px!important}
+}
+#top{top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px))}
+#timebar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#panel{left:calc(12px + env(safe-area-inset-left,0px))}
+#popup{right:calc(12px + env(safe-area-inset-right,0px))}
+@media (max-width:760px){
+  #top{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+  #panel,#popup{left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  #readout{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+}
 </style>
+<script>
+// Shows why the page did not start (three.js blocked, a script error) instead of an endless spinner
+(function () {
+  const msg = t => { const l = document.getElementById('loader'); if (l && !l.classList.contains('done')) document.getElementById('loadmsg').textContent = t; };
+  addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') msg('The globe failed to start (' + (e.message || 'a script did not load') + '). Reload to try again.'); }, true);
+  addEventListener('unhandledrejection', e => { if (!window.__wg) msg('The globe failed to start (' + (e.reason && e.reason.message || e.reason) + '). Reload to try again.'); });
+  setTimeout(() => { if (!window.__wg) msg('Still loading the 3D engine… check your connection, or reload.'); }, 30000);
+})();
+</script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -360,26 +389,26 @@ body.pipwin{background:var(--panel-solid)}
   <div class="brand glass"><div class="livedot" title="Live"></div><div><b>Live Weather Globe</b><small id="clock">—</small></div></div>
   <button class="tbadge glass" id="threatBtn" title="Global threat assessment (T)"><i></i><span><small>Global threat</small><b>Loading…</b></span></button>
   <button class="nbadge glass off" id="newsBtn" aria-controls="newsList" aria-expanded="false" title="Breaking news for the area in view (N)"><span class="nb-tag">News</span><span class="nb-where"></span><span class="nb-txt">Loading headlines…</span><span class="nb-age"></span></button>
-  <div class="search"><input id="q" placeholder="Search a city or place…" autocomplete="off"><div id="qres" class="glass"></div></div>
-  <button class="ibtn" id="btnRotate" title="Auto-rotate (R)">⟲</button>
-  <button class="ibtn" id="btnRefresh" title="Refresh all live data">↻</button>
+  <div class="search"><input id="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-label="Search a city or place" placeholder="Search a city or place…" autocomplete="off"><div id="qres" class="glass"></div></div>
+  <button class="ibtn" id="btnRotate" title="Auto-rotate (R)" aria-label="Auto-rotate">⟲</button>
+  <button class="ibtn" id="btnRefresh" title="Refresh all live data" aria-label="Refresh all live data">↻</button>
   <button class="ibtn on" id="btnPanel" title="Show/hide layers (L)">☰ Layers</button>
 </header>
 <aside id="panel" class="glass">
-  <div class="tabs"><button data-tab="layers" class="on">Layers</button><button data-tab="threats">Threats</button><button data-tab="events">Events</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button></div>
+  <div class="tabs" role="tablist" aria-label="Panel"><button role="tab" data-tab="layers" class="on" aria-selected="true">Layers</button><button role="tab" data-tab="threats" aria-selected="false">Threats</button><button role="tab" data-tab="events" aria-selected="false">Events</button><button role="tab" data-tab="filters" aria-selected="false">Filters</button><button role="tab" data-tab="sources" aria-selected="false">Sources</button></div>
   <div id="panelBody"></div>
 </aside>
 <section id="legend"></section>
 <div id="readout" class="glass"></div>
 <div id="timebar" class="glass">
-  <button class="ibtn" id="btnPlay" title="Animate day/night cycle" style="height:32px;min-width:32px">▶</button>
+  <button class="ibtn" id="btnPlay" title="Animate day/night cycle (Space)" aria-label="Play day/night cycle" aria-pressed="false" style="height:32px;min-width:32px">▶</button>
   <input type="range" id="tslider" min="-24" max="24" step="0.25" value="0" aria-label="Sun time offset">
   <div id="tlabel"><b>Live</b></div>
   <button class="ibtn" id="btnNow" style="height:32px">Now</button>
 </div>
 <div id="popup" class="glass" hidden></div>
 <div id="newsList" class="glass" hidden></div>
-<div id="toast" class="glass"></div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -394,6 +423,8 @@ const BORDERS_URL = CDN + 'world-atlas@2.0.2/countries-50m.json';
 const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/';
 const DEG = Math.PI / 180;
 const $ = s => document.querySelector(s);
+const PHONE_W = 760; // keep in step with the CSS @media (max-width:760px)
+const phone = () => innerWidth <= PHONE_W;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -403,7 +434,7 @@ const R = { // shell radii (Earth = 1)
 };
 
 const DEFAULTS = {
-  units: 'metric',
+  units: /-(US|LR|MM)\b/i.test(navigator.languages?.[0] || navigator.language || '') ? 'imperial' : 'metric', // a saved choice still wins
   layers: {
     clouds: true, radar: true, imerg: false, wind: true, isobars: false, lightning: true, stormcells: true,
     storms: true, alerts: true, aurora: true, sst: false, quakes: false, fires: false, volcanoes: false,
@@ -420,6 +451,7 @@ const DEFAULTS = {
     newsCats: { disaster: true, intl: true, politics: true, crime: true, health: true, economy: false, science: false, culture: false, sports: false, other: false },
   },
   autorotate: false,
+  ui: { panel: true, tab: 'layers' },
 };
 
 /* =====================================================================
@@ -433,6 +465,7 @@ function deepMerge(a, b) {
   }
   return a;
 }
+const firstVisit = (() => { try { return !localStorage.getItem('wg-settings'); } catch { return false; } })(); // read before anything saves
 const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem('wg-settings') || 'null'); } catch {} return deepMerge(structuredClone(DEFAULTS), s || {}); })();
 let saveT; function saveSettings() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('wg-settings', JSON.stringify(S)); } catch {} }, 300); }
 
@@ -493,6 +526,8 @@ const U = {
   wind: ms => S.units === 'metric' ? `${Math.round(ms * 3.6)} km/h` : `${Math.round(ms * 2.237)} mph`,
   pres: h => S.units === 'metric' ? `${Math.round(h)} hPa` : `${(h * 0.02953).toFixed(2)} inHg`,
   mm: v => S.units === 'metric' ? `${v.toFixed(1)} mm` : `${(v / 25.4).toFixed(2)} in`,
+  km: k => S.units === 'metric' ? `${Math.round(k)} km` : `${Math.round(k * 0.6214)} mi`,
+  vis: m => S.units === 'metric' ? (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`) : (m / 1609.34 < 10 ? `${(m / 1609.34).toFixed(1)} mi` : `${Math.round(m / 1609.34)} mi`),
 };
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const compass = d => COMPASS[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
@@ -506,7 +541,7 @@ const SOURCES = {
   clouds: ['Clouds', 'NOAA GMGSI global IR mosaic, NASA GIBS GOES/Himawari'],
   radar: ['Radar', 'RainViewer global radar composite'],
   imerg: ['Global precipitation', 'NASA GPM IMERG via GIBS'],
-  grid: ['Weather model grid', 'Open-Meteo (wind, temperature, pressure, humidity, CAPE)'],
+  grid: ['Weather model grid', 'Open-Meteo (wind, temperature, pressure, humidity, CAPE; also the point forecast and place search)'],
   lightning: ['Lightning', 'Blitzortung.org live network'],
   storms: ['Tropical cyclones', 'NASA EONET, GDACS fallback'],
   alerts: ['Severe weather alerts', 'US National Weather Service'],
@@ -523,12 +558,13 @@ const SOURCES = {
   fcdo: ['Travel advice', 'UK Foreign, Commonwealth & Development Office via GOV.UK'],
   spacewx: ['Space weather', 'NOAA SWPC storm scales and Kp index'],
   launches: ['Rocket launches', 'The Space Devs Launch Library 2'],
-  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 50 national and regional news sites, plus Google News searches for about 950 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job'],
+  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job'],
   places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in'],
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
 };
 const status = {};
-function setStatus(k, state, msg = '') { status[k] = { state, msg, t: new Date() }; renderStatus(); }
+// okAt remembers the last success, so a feed that is reloading or failed once still counts (its data is still shown)
+function setStatus(k, state, msg = '') { const prev = status[k]; status[k] = { state, msg, t: new Date(), okAt: state === 'ok' ? new Date() : prev?.okAt }; renderStatus(); }
 function sdot(k) { return `<i class="sdot ${status[k]?.state || ''}" data-sdot="${k}"></i>`; }
 function renderStatus() {
   document.querySelectorAll('[data-sdot]').forEach(el => { el.className = 'sdot ' + (status[el.dataset.sdot]?.state || ''); el.title = status[el.dataset.sdot]?.msg || ''; });
@@ -841,23 +877,28 @@ function disposeObj(o) { if (!o) return; scene.remove(o); o.geometry?.dispose();
 /* =====================================================================
    Earth textures
    ===================================================================== */
-const texLoader = new THREE.TextureLoader(); texLoader.setCrossOrigin('anonymous');
-function loadTex(url, srgb = true) {
-  return new Promise((res, rej) => texLoader.load(url, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; res(t); }, undefined, () => rej(new Error('failed: ' + url.split('/').pop()))));
+// loadImage has a timeout, so a stalled CDN can't keep the loader up forever
+async function loadTex(url, srgb = true) {
+  let im; try { im = await loadImage(url, 45000); } catch (e) { throw new Error(e.message + ': ' + url.split('/').pop()); }
+  const t = new THREE.Texture(im); t.needsUpdate = true; t.anisotropy = maxAniso;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 let blueMarble = null;
 async function loadEarth() {
   setStatus('textures', 'loading');
-  $('#loadmsg').textContent = 'Loading Earth imagery…';
-  const [day, night, spec, bump] = await Promise.all([
-    loadTex(TEX + 'earth-blue-marble.jpg'), loadTex(TEX + 'earth-night.jpg'),
-    loadTex(TEX + 'earth-water.png', false), loadTex(TEX + 'earth-topology.png', false),
-  ]);
-  blueMarble = day; day.keep = true;
-  Object.assign(earthMat.uniforms, {}); earthMat.uniforms.dayMap.value = day; earthMat.uniforms.nightMap.value = night;
-  earthMat.uniforms.specMap.value = spec; earthMat.uniforms.bumpMap.value = bump;
-  earthMat.uniforms.texel.value.set(1 / bump.image.width, 1 / bump.image.height);
-  setStatus('textures', 'ok', '4K Blue Marble + Black Marble city lights');
+  let n = 0; const msg = () => { $('#loadmsg').textContent = `Loading Earth imagery… ${n}/4`; }; msg();
+  const files = ['earth-blue-marble.jpg', 'earth-night.jpg', 'earth-water.png', 'earth-topology.png'];
+  const got = await Promise.allSettled(files.map((f, i) => loadTex(TEX + f, i < 2).finally(() => { n++; msg(); })));
+  const [day, night, spec, bump] = got.map(g => g.value || null), u = earthMat.uniforms;
+  // each texture that arrived is used; the shader works with the black placeholders for the rest
+  if (day) { blueMarble = day; day.keep = true; u.dayMap.value = day; }
+  if (night) u.nightMap.value = night;
+  if (spec) u.specMap.value = spec;
+  if (bump) { u.bumpMap.value = bump; u.texel.value.set(1 / bump.image.width, 1 / bump.image.height); }
+  const failed = files.filter((f, i) => got[i].status === 'rejected');
+  if (!day) throw new Error(got[0].reason.message);
+  setStatus('textures', 'ok', '4K Blue Marble + Black Marble city lights' + (failed.length ? ` (not loaded: ${failed.join(', ')})` : ''));
 }
 
 /* =====================================================================
@@ -1002,13 +1043,19 @@ function sampleCubic(arr, lat, lon) {
   const row = j => { const yy = clamp(j, 0, G.ny - 1) * G.nx; const g = i => arr[yy + ((i % G.nx) + G.nx) % G.nx]; return cubic(g(x1 - 1), g(x1), g(x1 + 1), g(x1 + 2), tx); };
   return cubic(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty);
 }
-async function loadGrid(force = false) {
-  setStatus('grid', 'loading');
+async function loadGrid(force = false, maxAge = 30 * 60e3) {
   const KEY = 'wg-grid-v2';
-  try {
-    const c = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!force && c && Date.now() - c.t < 30 * 60e3) { setGrid(c.g, new Date(c.t)); return; }
-  } catch {}
+  let c = null; try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+  if (!c?.g?.v || !Number.isFinite(c.t)) c = null;
+  if (!force && c && Date.now() - c.t < maxAge) { if (grid?.fetched !== c.t) setGrid(c.g, new Date(c.t)); return; } // same cached grid: keep the wind running
+  setStatus('grid', 'loading');
+  // a stale copy (up to 12 h) shows at once and stays if the network fails
+  const stale = c && !grid && Date.now() - c.t < 12 * 3600e3;
+  if (stale) setGrid(c.g, new Date(c.t));
+  try { await fetchGrid(KEY); }
+  catch (e) { if (grid) throw new Error(`${e.message}; showing model data from ${ago(new Date(grid.fetched))}`); throw e; }
+}
+async function fetchGrid(KEY) {
   const G = { lat0: -80, dlat: 10, ny: 17, lon0: -180, dlon: 12, nx: 30 };
   const lats = [], lons = [];
   for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { lats.push(G.lat0 + j * G.dlat); lons.push(G.lon0 + i * G.dlon); }
@@ -1019,14 +1066,15 @@ async function loadGrid(force = false) {
   G.v = {};
   for (const k of GRID_VARS) G.v[k] = arr.map(p => { const v = p.current?.[k]; return Number.isFinite(v) ? v : 0; });
   G.time = arr[0].current?.time;
-  try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), g: G })); } catch {}
-  setGrid(G, new Date());
+  const t = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({ t, g: G })); } catch {}
+  setGrid(G, new Date(t));
 }
 function setGrid(G, when) {
   for (const k in G.v) G.v[k] = Float32Array.from(G.v[k]);
   const n = G.nx * G.ny, u = new Float32Array(n), v = new Float32Array(n);
   for (let i = 0; i < n; i++) { const s = G.v.wind_speed_10m[i], d = G.v.wind_direction_10m[i] * DEG; u[i] = -s * Math.sin(d); v[i] = -s * Math.cos(d); }
-  G.u = u; G.v_ = v; grid = G;
+  G.u = u; G.v_ = v; G.fetched = +when; grid = G;
   setStatus('grid', 'ok', `${n} grid points, model time ${G.time || '?'} UTC (fetched ${fmtTime(when)})`);
   buildField(); buildIsobars(); buildStormCells(); resetWind();
   if (!cloudSrc && S.layers.clouds) buildClouds();
@@ -1202,6 +1250,7 @@ const lGeo = new THREE.BufferGeometry();
 lGeo.setAttribute('position', new THREE.BufferAttribute(L.pos, 3).setUsage(THREE.DynamicDrawUsage));
 lGeo.setAttribute('birth', new THREE.BufferAttribute(L.birth, 1).setUsage(THREE.DynamicDrawUsage));
 lGeo.setAttribute('arrive', new THREE.BufferAttribute(L.arrive, 1).setUsage(THREE.DynamicDrawUsage));
+lGeo.setDrawRange(0, 0);
 const lMat = new THREE.ShaderMaterial({
   uniforms: { now: { value: 0 }, win: { value: 1800 }, px: { value: renderer.getPixelRatio() } },
   vertexShader: /* glsl */`
@@ -1237,9 +1286,18 @@ function addStrike(lat, lon, tms) {
   L.birth[i] = Math.min(nowS, (tms - T0) / 1000); L.arrive[i] = nowS;
   lDirtyLo = Math.min(lDirtyLo, i); lDirtyHi = Math.max(lDirtyHi, i);
   L.recent.push(Date.now());
+  if (L.recent.length > 5000) recentCount(); // the frame loop doesn't run in a hidden tab, so trim here too
+}
+// strikes in the last minute; timestamps arrive in order, so drop old ones from the front
+function recentCount() {
+  const cut = Date.now() - 60e3; let i = 0;
+  while (i < L.recent.length && L.recent[i] <= cut) i++;
+  if (i) L.recent.splice(0, i);
+  return L.recent.length;
 }
 function flushStrikes() {
   if (lDirtyHi < 0) return;
+  lGeo.setDrawRange(0, Math.min(L.count, LMAX)); // the ring fills from 0, so only draw the slots in use
   for (const k of ['position', 'birth', 'arrive']) {
     const a = lGeo.attributes[k], s = a.itemSize; a.clearUpdateRanges?.(); a.addUpdateRange?.(lDirtyLo * s, (lDirtyHi - lDirtyLo + 1) * s); a.needsUpdate = true;
   }
@@ -1262,7 +1320,7 @@ function connectLightning() {
   try { ws = new WebSocket(BLITZ_HOSTS[L.host % BLITZ_HOSTS.length]); } catch (e) { onLightningFail('cannot open socket'); return; }
   L.ws = ws; let opened = false;
   const to = setTimeout(() => { if (!opened) ws.close(); }, 10000);
-  ws.onopen = () => { opened = true; clearTimeout(to); ws.send('{"a":111}'); };
+  ws.onopen = () => { opened = true; clearTimeout(to); L.lastMsg = Date.now(); ws.send('{"a":111}'); };
   ws.onmessage = ev => {
     try {
       const s = typeof ev.data === 'string' ? ev.data : '';
@@ -1329,8 +1387,10 @@ async function loadRadar() {
   const past = meta.radar?.past || []; if (!past.length) throw new Error('no radar frames');
   radar.meta = meta; const last = past[past.length - 1];
   const c = await radarCanvas(meta.host, last.path, 3);
+  const prev = radar.latestTex;
   radar.latestTex = canvasTex(c); radar.latestTex.keep = true; radar.time = new Date(last.time * 1000);
   if (!radar.anim) shells.radar.setTexture(radar.latestTex);
+  if (prev && prev !== radar.latestTex) prev.dispose(); // 'keep' textures are never freed by setTexture, so free the old one here
   setStatus('radar', 'ok', `latest frame ${fmtTime(radar.time)} (${ago(radar.time)})`);
   updateLegend();
 }
@@ -1425,9 +1485,9 @@ async function loadStorms() {
   try {
     const js = await fetchJSON('https://eonet.gsfc.nasa.gov/api/v3/events?category=severeStorms&status=open&days=21');
     list = (js.events || []).map(e => {
-      const pts = (e.geometry || []).filter(g => g.type === 'Point').map(g => ({ lon: g.coordinates[0], lat: g.coordinates[1], kts: g.magnitudeValue, t: new Date(g.date) })).sort((a, b) => a.t - b.t);
+      const pts = (e.geometry || []).filter(g => g.type === 'Point').map(g => ({ lon: +g.coordinates[0], lat: +g.coordinates[1], kts: g.magnitudeValue, t: new Date(g.date) })).filter(p => isFinite(p.lat) && isFinite(p.lon)).sort((a, b) => a.t - b.t);
       if (!pts.length) return null; const last = pts.at(-1);
-      return { name: e.title.replace(/^(Tropical Storm|Hurricane|Typhoon|Super Typhoon|Cyclone|Tropical Cyclone|Tropical Depression)\s+/i, ''), title: e.title, ...last, track: pts, link: e.sources?.[0]?.url };
+      return { name: e.title.replace(/^(Tropical Storm|Hurricane|Typhoon|Super Typhoon|Cyclone|Tropical Cyclone|Tropical Depression)\s+/i, ''), title: e.title, ...last, track: pts, link: safeUrl(e.sources?.[0]?.url) };
     }).filter(Boolean);
     src = 'NASA EONET';
   } catch (e) { src = 'EONET failed (' + e.message + ')'; }
@@ -1436,13 +1496,13 @@ async function loadStorms() {
       const js = await fetchJSON('https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP');
       list = (js.features || []).filter(f => f.properties?.eventtype === 'TC' && f.geometry?.type === 'Point' && String(f.properties?.iscurrent) !== 'false').map(f => {
         const p = f.properties; const kts = p.severitydata?.severity ? p.severitydata.severity / 1.852 : null;
-        return { name: p.eventname || p.name, title: p.name || p.eventname, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], kts, t: new Date(p.todate || p.fromdate), track: [], link: p.url?.report };
+        return { name: p.eventname || p.name, title: p.name || p.eventname, lon: +f.geometry.coordinates[0], lat: +f.geometry.coordinates[1], kts, t: utcDate(p.todate || p.fromdate) || new Date(), track: [], link: safeUrl(p.url?.report) };
       });
       src += (src ? ' → ' : '') + 'GDACS';
     } catch (e) { if (!list.length && src.includes('failed')) { setStatus('storms', 'error', src + '; GDACS failed (' + e.message + ')'); return; } }
   }
-  storms = list; drawStorms();
-  setStatus('storms', 'ok', `${list.length} active system${list.length === 1 ? '' : 's'} (${src})`);
+  storms = list.filter(s => !(Date.now() - s.t > 3 * DAY)); drawStorms(); // EONET keeps dissipated storms open for days
+  setStatus('storms', 'ok', `${storms.length} active system${storms.length === 1 ? '' : 's'} (${src})`);
 }
 function drawStorms() {
   removeLabels('storms'); disposeObj(stormLines); stormLines = null;
@@ -1456,7 +1516,7 @@ function drawStorms() {
       const cc = hex(catOf(bb.kts)[2]); for (let k = n0; k < pos.length; k += 3) col.push(cc[0] / 255, cc[1] / 255, cc[2] / 255);
     }
     const el = document.createElement('div'); el.className = 'storm';
-    el.innerHTML = `${SPIRAL(c[2])}<span>${s.name} · ${c[1]}${s.kts ? ' ' + Math.round(s.kts) + ' kt' : ''}</span>`;
+    el.innerHTML = `${SPIRAL(c[2])}<span>${esc(s.name)} · ${c[1]}${s.kts ? ' ' + Math.round(s.kts) + ' kt' : ''}</span>`;
     el.onclick = ev => { ev.stopPropagation(); flyTo(s.lat, s.lon, 2.0); showStorm(s); };
     addLabel(el, s.lat, s.lon, 'storms', R.tracks);
   }
@@ -1466,12 +1526,12 @@ function drawStorms() {
 }
 function showStorm(s) {
   const c = catOf(s.kts);
-  openPopup(`<div class="pp-h"><div><h3>${s.title}</h3><small>${c[1]} · updated ${ago(s.t)}</small></div><button class="x" data-close>✕</button></div>
+  openPopup(`<div class="pp-h"><div><h3>${esc(s.title)}</h3><small>${c[1]} · updated ${ago(s.t)}</small></div><button class="x" data-close>✕</button></div>
   <div class="pp-grid" style="margin-top:12px"><div><small>Max wind</small><span>${s.kts ? Math.round(s.kts) + ' kt · ' + U.wind(s.kts * 0.5144) : 'n/a'}</span></div>
   <div><small>Position</small><span>${s.lat.toFixed(1)}°, ${s.lon.toFixed(1)}°</span></div>
   <div><small>Track points</small><span>${s.track.length || 1}</span></div><div><small>Category</small><span style="color:${c[2]}">${c[1]}</span></div></div>
-  ${s.link ? `<p class="note" style="margin-top:10px"><a href="${s.link}" target="_blank" rel="noopener">Official advisory ↗</a></p>` : ''}
-  <button class="mini" data-wx="${s.lat},${s.lon}" style="margin-top:8px">Weather at storm centre</button>`);
+  ${s.link ? `<p class="note" style="margin-top:10px"><a href="${esc(s.link)}" target="_blank" rel="noopener">Official advisory ↗</a></p>` : ''}
+  <button class="mini" data-wx="${(+s.lat).toFixed(3)},${(+s.lon).toFixed(3)}" style="margin-top:8px">Weather at storm centre</button>`);
   mediaButton({ ...s, kind: 'storm' });
 }
 
@@ -1485,6 +1545,7 @@ const ALERT_CATS = {
 function alertCat(ev) {
   const e = ev.toLowerCase();
   if (e.includes('tornado')) return 'tornado';
+  if (e.includes('hurricane force wind')) return 'other'; // marine warnings for ordinary deep lows, not tropical
   if (e.includes('thunderstorm')) return 'tstorm';
   if (e.includes('flood')) return 'flood';
   if (/hurricane|tropical|storm surge|typhoon/.test(e)) return 'tropical';
@@ -1507,7 +1568,8 @@ async function loadAlerts() {
 function drawAlerts() {
   disposeObj(alertLines); alertLines = null;
   const pos = [], col = [];
-  const W = 8192, H = 4096, c = mkCanvas(W, H), x = c.getContext('2d');
+  // 4096 wide (about 10 km a pixel) is plenty under the sharp outlines; 8192x4096 has no 2D context on iOS Safari
+  const W = Math.min(4096, renderer.capabilities.maxTextureSize), H = W / 2, c = mkCanvas(W, H), x = c.getContext('2d');
   const shown = alerts.filter(a => S.filters.alertTypes[a.cat]);
   for (const a of shown) {
     const [r, g, b] = hex(ALERT_CATS[a.cat][1]);
@@ -1602,7 +1664,7 @@ async function loadEonet() {
     fetchJSON('https://eonet.gsfc.nasa.gov/api/v3/events?category=wildfires&status=open&days=10'),
     fetchJSON('https://eonet.gsfc.nasa.gov/api/v3/events?category=volcanoes&status=open&days=60'),
   ]);
-  const map = (js, kind) => (js.events || []).map(e => { const g = (e.geometry || []).filter(g => g.type === 'Point').at(-1); return g && { lon: g.coordinates[0], lat: g.coordinates[1], title: e.title, t: new Date(g.date), kind, link: e.sources?.[0]?.url }; }).filter(Boolean);
+  const map = (js, kind) => (js.events || []).map(e => { const g = (e.geometry || []).filter(g => g.type === 'Point').at(-1); return g && isFinite(+g.coordinates[0]) && isFinite(+g.coordinates[1]) && { lon: +g.coordinates[0], lat: +g.coordinates[1], title: e.title, t: new Date(g.date), kind, link: safeUrl(e.sources?.[0]?.url) }; }).filter(Boolean);
   if (f.status === 'fulfilled') eonetData.fires = map(f.value, 'fire');
   if (v.status === 'fulfilled') eonetData.volcanoes = map(v.value, 'volcano');
   pts.fires.setData(eonetData.fires.map(e => ({ ...e, size: 6, color: '#ff6a2a' })));
@@ -1653,7 +1715,8 @@ function buildCountries(topo) {
   const ring = ids => { const out = []; for (const i of ids) { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; for (let k = out.length ? 1 : 0; k < a.length; k++) out.push(a[k]); } return out; };
   const list = [];
   for (const g of topo.objects.countries.geometries) {
-    const polys = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []).map(p => p.map(ring)).filter(p => p[0]?.length > 2);
+    // rings are unwrapped so Russia and Fiji, which cross 180°, don't flip the hit test for a whole band of latitudes
+    const polys = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []).map(p => p.map(ring).map(unwrapRing)).filter(p => p[0]?.length > 2);
     if (!polys.length) continue;
     let best = null, bestA = 0; const b = [180, 90, -180, -90];
     for (const p of polys) {
@@ -1669,8 +1732,11 @@ function buildCountries(topo) {
 }
 function countryAt(C, lat, lon) {
   for (const c of C.list) {
-    const b = c.bbox; if (lat < b[1] || lat > b[3] || lon < b[0] || lon > b[2]) continue;
-    for (const p of c.polys) if (pointInRing(lat, lon, p[0]) && !p.slice(1).some(h => pointInRing(lat, lon, h))) return c;
+    const b = c.bbox; if (lat < b[1] || lat > b[3]) continue;
+    for (const lo of [lon, lon - 360, lon + 360]) {
+      if (lo < b[0] || lo > b[2]) continue;
+      for (const p of c.polys) if (pointInRing(lat, lo, p[0]) && !p.slice(1).some(h => pointInRing(lat, lo, h))) return c;
+    }
   }
   return null;
 }
@@ -1900,7 +1966,7 @@ async function loadWho() {
 function whoGroups() { // one entry per disease, latest report first, places merged
   const g = new Map();
   for (const d of [...whoData].sort((a, b) => b.t - a.t)) {
-    const key = norm(d.disease).split(' ').slice(0, 3).join(' ');
+    const key = norm(d.disease).split(' ').slice(0, 4).join(' '); // 4 words keep influenza A(H5N1) and A(H9N2) apart
     const x = g.get(key);
     if (!x) { g.set(key, { ...d, kind: 'who', places: [...d.places], n: 1 }); continue; }
     x.n++; x.hc = x.hc || d.hc;
@@ -2019,19 +2085,25 @@ const slimLaunch = l => l.slim ? l : {
 };
 async function loadLaunches() {
   setStatus('launches', 'loading');
-  let res = null; // Launch Library allows 15 calls an hour, so reuse a recent copy
-  try { const c = JSON.parse(localStorage.getItem('wg-launches') || 'null'); if (c && Date.now() - c.at < 25 * 60e3 && Array.isArray(c.res)) res = c.res; } catch {}
+  let res = null, c = null, stale = ''; // Launch Library allows 15 calls an hour, so reuse a recent copy
+  try { c = JSON.parse(localStorage.getItem('wg-launches') || 'null'); if (!Array.isArray(c?.res)) c = null; } catch {}
+  if (c && Date.now() - c.at < 25 * 60e3) res = c.res;
   if (!res) {
     const until = new Date(Date.now() + 8 * DAY).toISOString();
-    const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&hide_recent_previous=true&net__lte=${encodeURIComponent(until)}`, {}, 30000);
-    res = (js.results || []).map(slimLaunch);
-    try { localStorage.setItem('wg-launches', JSON.stringify({ at: Date.now(), res })); } catch {}
+    try {
+      const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&hide_recent_previous=true&net__lte=${encodeURIComponent(until)}`, {}, 30000);
+      res = (js.results || []).map(slimLaunch);
+      try { localStorage.setItem('wg-launches', JSON.stringify({ at: Date.now(), res })); } catch {}
+    } catch (e) { // rate limited or offline: an older copy is still mostly right (past launches are dropped below)
+      if (!(c && Date.now() - c.at < 3 * DAY)) throw e;
+      res = c.res; stale = ` (list from ${ago(new Date(c.at))}; ${e.message})`;
+    }
   }
   const now = Date.now();
   launches = res.map(slimLaunch).map(l => ({ ...l, kind: 'launch', net: new Date(l.net), lat: isFinite(l.lat) ? l.lat : null, lon: isFinite(l.lon) ? l.lon : null }))
     .filter(l => !isNaN(l.net) && l.net > now - 3 * 3600e3).sort((a, b) => a.net - b.net);
   drawLaunches();
-  setStatus('launches', 'ok', `${pl(launches.length, 'launch', 'launches')} in the coming week`);
+  setStatus('launches', 'ok', `${pl(launches.length, 'launch', 'launches')} in the coming week${stale}`);
 }
 function drawLaunches() {
   const now = Date.now(), list = launches.filter(l => l.lat != null).map(l => ({ ...l, ref: l, shape: 2, size: 10, color: '#c9b6ff', pulse: l.net - now < DAY && l.net > now - 3600e3 }));
@@ -2052,9 +2124,10 @@ function feed(key, fn, force = false) {
 }
 const loadThreatFeed = { gdacs: loadGdacs, wiki: loadWiki, who: loadWho, fcdo: loadTravel, spacewx: loadSpaceWx, sigquakes: loadSigQuakes, launches: loadLaunches };
 function refreshThreats(force = false) {
-  for (const k of ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo']) feed(k, loadThreatFeed[k], force);
-  if (S.layers.launches) feed('launches', loadLaunches, force);
-  if (S.layers.headlines) feed('headlines', loadHeadlines, force);
+  const ps = ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo'].map(k => feed(k, loadThreatFeed[k], force));
+  if (S.layers.launches) ps.push(feed('launches', loadLaunches, force));
+  if (S.layers.headlines) ps.push(feed('headlines', loadHeadlines, force));
+  return ps;
 }
 
 /* ---------- Threat assessment ---------- */
@@ -2064,14 +2137,27 @@ function scheduleThreat() { clearTimeout(threatTimer); threatTimer = setTimeout(
 const quakeSev = q => clamp(15 + (q.mag - 5) * 12 + ({ yellow: 20, orange: 40, red: 60 }[q.alert] || 0), 5, 98);
 const gdSev = e => (({ Red: 85, Orange: 60, Green: 18 })[e.level] + (e.type === 'EQ' && e.level === 'Green' && parseFloat((/(\d+(?:\.\d+)?)\s*M/.exec(e.sevText) || [])[1]) >= 6 ? 15 : 0)) * (e.current ? 1 : 0.7);
 const STORM_SEV = { TD: 15, TS: 25, 'Cat 1': 40, 'Cat 2': 50, 'Cat 3': 65, 'Cat 4': 80, 'Cat 5': 90 };
+// layers that are switched off stop reloading, so drop alerts that have expired and storms with no fix for 3 days
+const liveAlerts = () => alerts.filter(a => !a.expires || a.expires > Date.now());
+const liveStorms = () => storms.filter(s => !(Date.now() - s.t > 3 * DAY));
+const TC_WORDS = /\b(?:super|severe|post|sub|extra|tropical|subtropical|potential|remnants?|of|cyclone|cyclonic|storm|typhoon|hurricane|depression)\b|\b\d+\b/g;
+const tcKey = s => norm(s || '').replace(TC_WORDS, ' ').trim().split(/\s+/)[0] || '';
+const sameStorm = (s, e) => (tcKey(e.eventname) && tcKey(e.eventname) === tcKey(s.name)) || (e.lat != null && gcDist(s.lat, s.lon, e.lat, e.lon) < 600);
 function eventPool() {
   const pool = [], now = Date.now();
   const push = (ref, kind, sev, t, title, meta, lat, lon) => pool.push({ ref, kind, sev: clamp(sev, 0, 100), t, title, meta, lat, lon });
   for (const e of gdacsData) if (e.current || now - e.end < 3 * DAY) push(e, 'gdacs', gdSev(e), e.current ? new Date() : e.end, e.title, `GDACS ${e.level.toLowerCase()} alert · ${shortPlace(e.country)}${e.current ? '' : ' · ended'}`, e.lat, e.lon);
-  for (const q of sigQuakes) if (!pool.some(p => p.kind === 'gdacs' && p.ref.type === 'EQ' && gcDist(p.lat, p.lon, q.lat, q.lon) < 150 && Math.abs(p.ref.start - q.t) < 3 * 3600e3 && p.sev >= quakeSev(q)))
-    push(q, 'quake', quakeSev(q), q.t, `M${q.mag.toFixed(1)} earthquake${q.place ? ', ' + q.place : ''}`, `USGS · ${ago(q.t)}${q.alert ? ' · PAGER ' + q.alert : ''}`, q.lat, q.lon);
-  for (const s of storms) push(s, 'storm', STORM_SEV[catOf(s.kts)[1]] || 15, s.t, s.title, `Tropical cyclone · ${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}`, s.lat, s.lon);
-  for (const a of alerts) if (/tornado warning/i.test(a.event) || a.severity === 'Extreme') {
+  for (const q of sigQuakes) { // one quake seen by both GDACS and USGS: keep the copy that rates it higher
+    const qs = quakeSev(q), i = pool.findIndex(p => p.kind === 'gdacs' && p.ref.type === 'EQ' && gcDist(p.lat, p.lon, q.lat, q.lon) < 150 && Math.abs(p.ref.start - q.t) < 3 * 3600e3);
+    if (i >= 0 && pool[i].sev >= qs) continue;
+    const gd = i >= 0 ? pool.splice(i, 1)[0] : null;
+    push(q, 'quake', qs, q.t, `M${q.mag.toFixed(1)} earthquake${q.place ? ', ' + q.place : ''}`, `USGS · ${ago(q.t)}${q.alert ? ' · PAGER ' + q.alert : ''}${gd ? ' · GDACS ' + gd.ref.level.toLowerCase() : ''}`, q.lat, q.lon);
+  }
+  for (const s of liveStorms()) { // a cyclone GDACS also lists appears once, at the higher of the two ratings
+    const i = pool.findIndex(p => p.kind === 'gdacs' && p.ref.type === 'TC' && sameStorm(s, p.ref)), gd = i >= 0 ? pool.splice(i, 1)[0] : null;
+    push(s, 'storm', Math.max(STORM_SEV[catOf(s.kts)[1]] || 15, gd?.sev || 0), s.t, s.title, `Tropical cyclone · ${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}${gd ? ' · GDACS ' + gd.ref.level.toLowerCase() : ''}`, s.lat, s.lon);
+  }
+  for (const a of liveAlerts()) if (/tornado warning/i.test(a.event) || a.severity === 'Extreme') {
     const ring = a.polys[0]?.[0] || []; if (!ring.length) continue;
     const lat = ring.reduce((s, p) => s + p[1], 0) / ring.length, lon = ring.reduce((s, p) => s + p[0], 0) / ring.length;
     push({ ...a, kind: 'nws', lat, lon }, 'nws', /tornado/i.test(a.event) ? 48 : 45, new Date(), a.event, `US National Weather Service · ${clip(a.area, 60)}`, lat, lon);
@@ -2084,9 +2170,12 @@ function eventPool() {
   return pool.sort((a, b) => b.rank - a.rank);
 }
 function computeThreat() {
-  const now = Date.now(), dom = [], ok = (...ks) => ks.some(k => status[k]?.state === 'ok');
+  const now = Date.now(), dom = [], ok = (...ks) => ks.some(k => status[k]?.state === 'ok' || (status[k]?.okAt && now - status[k].okAt < 3600e3));
   { // conflict & security
-    const c2 = wikiEvents.filter(e => e.cat === 'conflict' && e.day <= 1), n = c2.length, k = c2.reduce((a, e) => a + e.killed, 0);
+    // tolls are often cumulative and repeated under one topic, so take the largest per topic before adding up
+    const c2 = wikiEvents.filter(e => e.cat === 'conflict' && e.day <= 1), n = c2.length, byTopic = new Map();
+    for (const e of c2) { const key = e.chain[0]?.label || e.id; byTopic.set(key, Math.max(byTopic.get(key) || 0, e.killed || 0)); }
+    const k = [...byTopic.values()].reduce((a, v) => a + v, 0);
     const cnt = c => travel.filter(t => t.code === c).length, nAll = cnt('all'), nEss = cnt('essential'), nP = cnt('allParts'), nEP = cnt('essentialParts');
     const bits = [];
     if (ok('wiki')) bits.push(`${pl(n, 'conflict or attack report')} in the last 2 days${k ? `, mentioning at least ${k.toLocaleString()} deaths` : ''}`);
@@ -2103,15 +2192,15 @@ function computeThreat() {
     s += Math.min(12, green);
     for (const q of sigQuakes) { const w = Math.max(0.3, 1 - (now - q.t) / (7 * DAY)); s += w * (2 + ({ yellow: 4, orange: 10, red: 20 }[q.alert] || 0)); mx = Math.max(mx, q.mag); }
     const bits = [];
-    if (ok('gdacs')) bits.push(`${cnt.Red || cnt.Orange ? `${cnt.Red} red and ${cnt.Orange} orange disaster alerts active` : 'No red or orange disaster alerts active'}${ended ? ` (${ended} more ended in the last 3 days)` : ''}, ${pl(cnt.Green, 'lower-impact event')} tracked`);
+    if (ok('gdacs')) bits.push(`${cnt.Red || cnt.Orange ? `${cnt.Red} red and ${cnt.Orange} orange disaster alerts active (cyclones are under Storms)` : 'No red or orange disaster alerts active apart from cyclones'}${ended ? ` (${ended} more ended in the last 3 days)` : ''}, ${pl(cnt.Green, 'lower-impact event')} tracked`);
     if (ok('sigquakes')) bits.push(sigQuakes.length ? `${pl(sigQuakes.length, 'significant earthquake')} this week, ${sigQuakes.length > 1 ? 'largest ' : ''}M${mx.toFixed(1)}` : 'no significant earthquakes this week');
     dom.push({ key: 'natural', name: 'Natural hazards', have: ok('gdacs', 'sigquakes'), text: bits.join('. '), score: clamp(s, 0, 100) });
   }
   { // storms & severe weather
-    let s = 0; const names = [], strongest = [];
-    for (const st of storms) { const c = catOf(st.kts); s += { TD: 3, TS: 6, 'Cat 1': 12, 'Cat 2': 18, 'Cat 3': 28, 'Cat 4': 38, 'Cat 5': 48 }[c[1]] || 3; names.push(norm(st.name).split(' ')[0]); strongest.push([st.kts || 0, `${st.name} (${c[1]})`]); }
-    for (const e of gdacsData) if (e.type === 'TC' && e.current && !names.includes(norm(e.eventname.split('-')[0]))) { s += { Green: 6, Orange: 20, Red: 40 }[e.level]; names.push(norm(e.eventname)); strongest.push([0, `${e.eventname || e.title} (GDACS ${e.level.toLowerCase()})`]); }
-    const tor = alerts.filter(a => /tornado warning/i.test(a.event)).length, ext = alerts.filter(a => a.severity === 'Extreme').length, sev = alerts.filter(a => a.severity === 'Severe').length;
+    let s = 0; const names = [], strongest = [], ls = liveStorms(), la = liveAlerts();
+    for (const st of ls) { const c = catOf(st.kts); s += { TD: 3, TS: 6, 'Cat 1': 12, 'Cat 2': 18, 'Cat 3': 28, 'Cat 4': 38, 'Cat 5': 48 }[c[1]] || 3; names.push(st.name); strongest.push([st.kts || 0, `${st.name} (${c[1]})`]); }
+    for (const e of gdacsData) if (e.type === 'TC' && e.current && !ls.some(st => sameStorm(st, e))) { s += { Green: 6, Orange: 20, Red: 40 }[e.level]; names.push(e.eventname); strongest.push([{ Green: 34, Orange: 64, Red: 96 }[e.level] || 0, `${e.eventname || e.title} (GDACS ${e.level.toLowerCase()})`]); }
+    const tor = la.filter(a => /tornado warning/i.test(a.event)).length, ext = la.filter(a => a.severity === 'Extreme').length, sev = la.filter(a => a.severity === 'Severe').length;
     s += Math.min(25, ext * 5) + Math.min(18, tor * 3) + Math.min(12, sev * 0.25);
     const bits = [];
     strongest.sort((a, b) => b[0] - a[0]);
@@ -2187,7 +2276,7 @@ function threatNearHTML(lat, lon) {
   if (ct && S.layers.outbreaks) for (const p of whoPts) if (p.cid === ct.id) near.push([p, 0, p.sev]);
   near.sort((a, b) => b[2] - a[2] || a[1] - b[1]);
   lastNear = near.slice(0, 5).map(n => n[0]);
-  if (lastNear.length) h += `<div class="pp-sec"><h5>Events nearby</h5><div class="list">${near.slice(0, 5).map((n, i) => `<button data-near="${i}"><span>${esc(evTitle(n[0]))}</span><small>${n[1] ? Math.round(n[1]) + ' km' : 'this country'}</small></button>`).join('')}</div></div>`;
+  if (lastNear.length) h += `<div class="pp-sec"><h5>Events nearby</h5><div class="list">${near.slice(0, 5).map((n, i) => `<button data-near="${i}"><span>${esc(evTitle(n[0]))}</span><small>${n[1] ? U.km(n[1]) : 'this country'}</small></button>`).join('')}</div></div>`;
   return h;
 }
 function showThreatFeature(it) {
@@ -2601,8 +2690,11 @@ async function loadHeadlines() {
     catch (e) { if (NEWS_REPO === NEWS_HOME) throw e; D = await fetchJSON(newsUrl(NEWS_HOME), {}, 20000); }
     if (!Array.isArray(D?.items) || !Array.isArray(D.sources)) throw new Error('unexpected news.json format');
   } catch (e) { newsErr = true; if (!newsData) showTicker(); throw e; }
+  // if the collector falls behind, drop what is now older than three days and say how old the list is
+  const nowS = Date.now() / 1e3, behind = Date.now() - Date.parse(D.generated) > 3 * 3600e3;
+  D.items = D.items.filter(it => !it.p || nowS - it.p < 72 * 3600);
   tagHeadlines(D); tagPlaces(D.items); newsData = D; newsErr = false;
-  setStatus('headlines', 'ok', `${pl(D.items.length, 'headline')} from ${D.sources.filter(s => s.ok).length} of ${D.sources.length} news sites, collected ${ago(Date.parse(D.generated))}`);
+  setStatus('headlines', 'ok', `${behind ? 'Collector behind: ' : ''}${pl(D.items.length, 'headline')} from ${D.sources.filter(s => s.ok).length} of ${D.sources.length} news sites, collected ${ago(Date.parse(D.generated))}`);
   getCountries().then(() => scopeCam.set(1e9, 0, 0)).catch(() => {}); // country shapes decide the scope; the world list shows meanwhile
   updateNews(true);
 }
@@ -2697,11 +2789,13 @@ function renderNewsList() {
 function toggleNews(open = newsList.hidden) {
   if (open && !S.layers.headlines) return;
   newsList.hidden = !open; newsBtn.setAttribute('aria-expanded', String(open));
-  if (open) { if (innerWidth < 760) { popup.hidden = true; sheetAway(); if (!pip.hidden) minPip(true); } renderNewsList(); }
+  if (open) { if (phone()) { popup.hidden = true; sheetAway(); if (!pip.hidden) minPip(true); } renderNewsList(); }
 }
 newsBtn.onclick = () => toggleNews();
 newsBtn.addEventListener('mouseenter', () => { tickHold = true; });
 newsBtn.addEventListener('mouseleave', () => { tickHold = false; });
+newsBtn.addEventListener('focus', () => { tickHold = true; }); // keyboard users get the same pause as the mouse
+newsBtn.addEventListener('blur', () => { tickHold = false; });
 newsList.addEventListener('click', e => {
   const t = e.target.closest('[data-nclose],[data-nscope]'); if (!t) return;
   if (t.hasAttribute('data-nclose')) { toggleNews(false); return; }
@@ -2898,6 +2992,7 @@ function wantLocal(cc) {
     let J = null;
     try { J = await fetchJSON(localUrl(NEWS_REPO, cc), {}, 15000); }
     catch { if (NEWS_REPO !== NEWS_HOME) try { J = await fetchJSON(localUrl(NEWS_HOME, cc), {}, 15000); } catch {} }
+    if (!J) { e.p = null; e.t = Date.now(); return; } // keep what was loaded before; try again in 10 minutes
     const byKey = new Map();
     for (const [k, v] of Object.entries(J?.places || {})) {
       const place = PLACES.byKey.get(k), list = Array.isArray(v?.[1]) ? v[1] : []; if (!place) continue;
@@ -3045,14 +3140,17 @@ function hitGlobe(cx, cy) { // unit vector to the globe point under a screen pos
   return o.clone().addScaledVector(d, t).normalize();
 }
 function pickGlobe(cx, cy) { const h = hitGlobe(cx, cy); return h && v2ll(h); }
-function pickPoint(cx, cy) {
-  let best = null, bd = 14 * 14; _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length();
+// the hit radius follows the drawn size (the shader scales points by zoom), so big quake circles are clickable all over;
+// pad is extra slack for fingers
+function pickPoint(cx, cy, pad = 0) {
+  let best = null, bs = 1; _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length();
   for (const k of Object.keys(pts)) {
     if (!S.layers[k]) continue;
     for (const it of pts[k].items) {
       const v = ll2v(it.lat, it.lon, R.points); if (v.clone().normalize().dot(_c) < horizon) continue;
-      v.project(camera); const dx = (v.x + 1) / 2 * innerWidth - cx, dy = (1 - v.y) / 2 * innerHeight - cy, dd = dx * dx + dy * dy;
-      if (dd < bd) { bd = dd; best = it; }
+      const depth = camera.position.distanceTo(v), rad = Math.max(14, (it.size || 8) * clamp(3 / depth, 0.8, 2.6) / 2 + 3) + pad;
+      v.project(camera); const dx = (v.x + 1) / 2 * innerWidth - cx, dy = (1 - v.y) / 2 * innerHeight - cy, sc = (dx * dx + dy * dy) / (rad * rad);
+      if (sc < bs) { bs = sc; best = it; }
     }
   }
   return best;
@@ -3076,12 +3174,15 @@ canvas.addEventListener('pointermove', e => {
   });
 });
 canvas.addEventListener('pointerleave', () => readout.style.opacity = 0);
-let down = null;
-canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, performance.now()]; });
+// a second finger makes it a pinch, never a tap; fingers get more slack than a mouse
+let down = null, multi = false;
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) { multi = true; return; } multi = false; down = [e.clientX, e.clientY, performance.now()]; });
 canvas.addEventListener('pointerup', e => {
-  if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = performance.now() - down[2]; down = null;
-  if (moved > 6 || dt > 600) return;
-  const it = pickPoint(e.clientX, e.clientY);
+  if (!e.isPrimary) return;
+  if (!down || multi) { down = null; return; }
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = performance.now() - down[2], touch = e.pointerType === 'touch'; down = null;
+  if (moved > (touch ? 12 : 6) || dt > 600) return;
+  const it = pickPoint(e.clientX, e.clientY, touch ? 12 : 0);
   if (it) { showFeature(it); return; }
   const place = cityLabelAt(e.clientX, e.clientY);
   if (place) { openPlaceNews(place); return; }
@@ -3143,7 +3244,7 @@ canvas.addEventListener('gesturestart', e => { e.preventDefault(); gScale = 1; }
 canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!touches.size) zoomBy(Math.pow(gScale / e.scale, 1.5), e.clientX, e.clientY); gScale = e.scale; });
 
 const popup = $('#popup');
-function openPopup(html) { popup.innerHTML = html; popup.hidden = false; if (innerWidth < 760) { toggleNews(false); if (!pip.hidden) minPip(true); } } // phones have room for one bottom sheet
+function openPopup(html) { popup.innerHTML = html; popup.hidden = false; if (phone()) { toggleNews(false); sheetAway(); if (!pip.hidden) minPip(true); } } // phones have room for one bottom sheet
 popup.addEventListener('click', e => {
   if (e.target.closest('[data-close]')) { popup.hidden = true; removeLabels('pin'); }
   if (e.target.closest('[data-media]')) openMedia(popup._ev);
@@ -3153,13 +3254,13 @@ popup.addEventListener('click', e => {
 function showFeature(it) {
   if (it.lat != null) setPin(it.lat, it.lon); else removeLabels('pin');
   if (showThreatFeature(it)) { mediaButton(it); return; }
-  if (it.kind === 'quake') openPopup(`<div class="pp-h"><div><h3>M${it.mag.toFixed(1)} earthquake</h3><small>${it.place || ''}</small></div><button class="x" data-close>✕</button></div>
-    <div class="pp-grid" style="margin-top:12px"><div><small>Time</small><span>${ago(it.t)}</span></div><div><small>Depth</small><span>${it.depth.toFixed(0)} km</span></div>
+  if (it.kind === 'quake') openPopup(`<div class="pp-h"><div><h3>M${it.mag.toFixed(1)} earthquake</h3><small>${esc(it.place || '')}</small></div><button class="x" data-close>✕</button></div>
+    <div class="pp-grid" style="margin-top:12px"><div><small>Time</small><span>${ago(it.t)}</span></div><div><small>Depth</small><span>${U.km(it.depth)}</span></div>
     <div><small>Magnitude</small><span>${it.mag.toFixed(1)}</span></div><div><small>Tsunami flag</small><span>${it.tsunami ? 'Yes' : 'No'}</span></div></div>
-    <p class="note" style="margin-top:10px"><a href="${it.url}" target="_blank" rel="noopener">USGS event page ↗</a></p>`);
-  else openPopup(`<div class="pp-h"><div><h3>${it.title}</h3><small>${it.kind === 'fire' ? 'Wildfire' : 'Volcano'} · updated ${ago(it.t)}</small></div><button class="x" data-close>✕</button></div>
-    ${it.link ? `<p class="note" style="margin-top:10px"><a href="${it.link}" target="_blank" rel="noopener">Source ↗</a></p>` : ''}
-    <button class="mini" data-wx="${it.lat},${it.lon}" style="margin-top:6px">Weather here</button>`);
+    <p class="note" style="margin-top:10px">${safeUrl(it.url) ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">USGS event page ↗</a>` : ''}</p>`);
+  else openPopup(`<div class="pp-h"><div><h3>${esc(it.title)}</h3><small>${it.kind === 'fire' ? 'Wildfire' : 'Volcano'} · updated ${ago(it.t)}</small></div><button class="x" data-close>✕</button></div>
+    ${it.link ? `<p class="note" style="margin-top:10px"><a href="${esc(it.link)}" target="_blank" rel="noopener">Source ↗</a></p>` : ''}
+    <button class="mini" data-wx="${(+it.lat).toFixed(3)},${(+it.lon).toFixed(3)}" style="margin-top:6px">Weather here</button>`);
   mediaButton(it);
 }
 function setPin(lat, lon) { removeLabels('pin'); const el = document.createElement('div'); el.className = 'pin'; addLabel(el, lat, lon, 'pin', 1.012); }
@@ -3167,7 +3268,7 @@ let wxReq = 0;
 async function openWeather(lat, lon, name = null) {
   setPin(lat, lon); const id = ++wxReq;
   const coord = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
-  openPopup(`<div class="pp-h"><div><h3>${name || 'Loading…'}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div><p class="note">Fetching current conditions…</p>`);
+  openPopup(`<div class="pp-h"><div><h3>${esc(name || 'Loading…')}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div><p class="note">Fetching current conditions…</p>`);
   const fx = fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,cloud_cover,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,uv_index,visibility&hourly=temperature_2m,precipitation_probability,precipitation&forecast_hours=24&wind_speed_unit=ms&timezone=auto`);
   const gx = name ? Promise.resolve(null) : fetchJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`, {}, 8000).catch(() => null);
   const [f, g] = await Promise.allSettled([fx, gx]);
@@ -3175,11 +3276,14 @@ async function openWeather(lat, lon, name = null) {
   let place = name;
   if (!place && g.value) { const v = g.value; place = [v.city || v.locality, v.principalSubdivision, v.countryName].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', '); }
   if (!place) { const ct = COUNTRIES && countryAt(COUNTRIES, lat, lon); place = ct ? ct.name : Math.abs(lat) > 60 ? 'Polar region' : 'Open water / remote area'; }
-  const ln = strikesNear(lat, lon, 100, 30), al = alertsAt(lat, lon), sunEl = sunElevation(lat, lon);
+  const ln = strikesNear(lat, lon, 100, 30), al = alertsAt(lat, lon), sunEl = sunElevation(lat, lon, new Date()); // conditions are live, so is the sun
   let body;
   if (f.status === 'fulfilled') {
     const c = f.value.current, h = f.value.hourly;
-    const localT = new Date(Date.now() + (f.value.utc_offset_seconds || 0) * 1000).toISOString().slice(11, 16);
+    let localT; // the place's own clock, 12 or 24 h as the viewer's locale prefers
+    try { localT = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: f.value.timezone }).format(new Date()) + (f.value.timezone_abbreviation ? ' ' + f.value.timezone_abbreviation : ''); }
+    catch { localT = new Date(Date.now() + (f.value.utc_offset_seconds || 0) * 1000).toISOString().slice(11, 16); }
+    openWeather.last = [lat, lon, name];
     body = `<div class="pp-now"><div class="big">${U.tempN(c.temperature_2m)}</div><div class="cond"><b>${WMO[c.weather_code] || '—'}</b><br>Feels like ${U.tempN(c.apparent_temperature)} · local ${localT}</div></div>
     <div class="pp-grid">
       <div><small>Wind</small><span>${U.wind(c.wind_speed_10m)} ${compass(c.wind_direction_10m)}</span></div>
@@ -3189,14 +3293,16 @@ async function openWeather(lat, lon, name = null) {
       <div><small>Cloud cover</small><span>${c.cloud_cover}%</span></div>
       <div><small>Precipitation</small><span>${U.mm(c.precipitation || 0)}</span></div>
       <div><small>Sun elevation</small><span>${sunEl.toFixed(0)}°</span></div>
-      <div><small>Visibility</small><span>${c.visibility != null ? (c.visibility / 1000).toFixed(0) + ' km' : '—'}</span></div>
+      <div><small>Visibility</small><span>${c.visibility != null ? U.vis(c.visibility) : '—'}</span></div>
     </div>
     <div class="pp-sec"><h5>Next 24 hours</h5>${spark(h)}</div>`;
   } else body = `<p class="note">Point forecast unavailable (${f.reason.message}).</p>`;
-  const extra = `<div class="pp-sec"><h5>Lightning nearby</h5><div class="note">${L.connected || L.count ? (ln.n ? `<b style="color:var(--accent2)">${ln.n} strikes</b> within 100 km in the last 30 min, nearest ${ln.nearest.toFixed(0)} km` : 'No strikes within 100 km in the last 30 min') : 'Live lightning feed not connected'}</div></div>
-  ${al.length ? `<div class="pp-sec"><h5>Active alerts</h5>${al.slice(0, 6).map(a => `<div class="alert" style="border-color:${ALERT_CATS[a.cat][1]}"><b>${a.event}</b><br><span class="note">${a.headline || ''}</span></div>`).join('')}</div>` : ''}`;
-  openPopup(`<div class="pp-h"><div><h3>${place}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div>${body}${extra}${threatNearHTML(lat, lon)}`);
+  const extra = `<div class="pp-sec"><h5>Lightning nearby</h5><div class="note">${L.connected || L.count ? (ln.n ? `<b style="color:var(--accent2)">${ln.n} strikes</b> within ${U.km(100)} in the last 30 min, nearest ${U.km(ln.nearest)}` : `No strikes within ${U.km(100)} in the last 30 min`) : 'Live lightning feed not connected'}</div></div>
+  ${al.length ? `<div class="pp-sec"><h5>Active alerts</h5>${al.slice(0, 6).map(a => `<div class="alert" style="border-color:${ALERT_CATS[a.cat][1]}"><b>${esc(a.event)}</b><br><span class="note">${esc(a.headline || '')}</span></div>`).join('')}</div>` : ''}`;
+  openPopup(`<div class="pp-h"><div><h3>${esc(place)}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div>${body}${extra}${threatNearHTML(lat, lon)}`);
 }
+// Open-Meteo's hourly times are the place's wall clock with no offset, so read them as UTC to format them
+const sparkHour = s => { const d = s && new Date(s + 'Z'); return d && !isNaN(d) ? d.toLocaleTimeString([], { hour: 'numeric', timeZone: 'UTC' }) : ''; };
 function spark(h) {
   const T = h.temperature_2m || [], P = h.precipitation_probability || [], n = T.length; if (!n) return '';
   const W = 300, H = 70, mn = Math.min(...T), mx = Math.max(...T), sx = i => 4 + i / (n - 1) * (W - 8), sy = v => 8 + (1 - (v - mn) / ((mx - mn) || 1)) * (H - 28);
@@ -3206,8 +3312,8 @@ function spark(h) {
   return `<svg viewBox="0 0 ${W} ${H + 14}" width="100%" role="img" aria-label="24 hour temperature and rain chance">${bars}
   <path d="${path}" fill="none" stroke="#ffd25c" stroke-width="2" stroke-linejoin="round"/>
   <text x="4" y="10" fill="#e8eefc" font-size="10">${U.tempN(mx)}</text><text x="4" y="${H - 18}" fill="#8e9bb8" font-size="10">${U.tempN(mn)}</text>
-  ${[0, Math.floor(n / 2), n - 1].map(i => `<text x="${sx(i)}" y="${H + 12}" fill="#8e9bb8" font-size="9.5" text-anchor="${i ? i === n - 1 ? 'end' : 'middle' : 'start'}">${(times[i] || '').slice(11, 16)}</text>`).join('')}</svg>
-  <div class="note"><span style="color:#ffd25c">━</span> temperature &nbsp; <span style="color:#5cc8ff">▮</span> chance of rain</div>`;
+  ${[0, Math.floor(n / 2), n - 1].map(i => `<text x="${sx(i)}" y="${H + 12}" fill="#8e9bb8" font-size="9.5" text-anchor="${i ? i === n - 1 ? 'end' : 'middle' : 'start'}">${sparkHour(times[i])}</text>`).join('')}</svg>
+  <div class="note"><span style="color:#ffd25c">━</span> temperature &nbsp; <span style="color:#5cc8ff">▮</span> chance of rain · forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></div>`;
 }
 
 /* =====================================================================
@@ -3262,7 +3368,7 @@ const GD_MEDIA = { EQ: ['quake', 3], TC: ['cyclone', 12], FL: ['flood', 4, 'fals
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const titleCase = s => /\p{Ll}/u.test(s) ? s : s.toLowerCase().replace(/(^|[\s-])\p{L}/gu, m => m.toUpperCase());
 const fmtDay = s => new Date(s + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short' });
-const stripTags = h => { const d = document.createElement('div'); d.innerHTML = String(h || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
+const stripTags = h => new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim(); // inert document: no image or handler runs
 
 const pip = document.createElement('div');
 pip.id = 'pip'; pip.className = 'glass'; pip.hidden = true; pip.setAttribute('role', 'dialog'); pip.setAttribute('aria-label', 'Event media');
@@ -3282,7 +3388,6 @@ try { const p = JSON.parse(localStorage.getItem('wg-tv') || '{}'); if (p && type
 try { const s = JSON.parse(localStorage.getItem('wg-pip') || 'null'); if (s) { M.pos = Array.isArray(s.pos) && s.pos.every(isFinite) ? s.pos : null; M.big = !!s.big; } } catch {}
 const savePip = () => { try { localStorage.setItem('wg-pip', JSON.stringify({ pos: M.pos, big: M.big })); } catch {} };
 let pipWin = null;
-const phone = () => innerWidth < 760;
 const evKey = e => e.kind + ':' + (e.id || e.url || e.link || e.title || e.name || e.text || '') + ':' + (e.lat ?? '') + ',' + (e.lon ?? '');
 
 function tvRegion(lat, lon) { // which news channels suit a spot: its region, with East and South-East Asia apart
@@ -3405,7 +3510,7 @@ function relatedNews(I) { // headlines about the event: its topic or its names, 
 }
 function mediaFacts(ev) { // what the crawl shows when no headline mentions the event yet
   const [t, s] = mediaHead(ev);
-  const x = ev.kind === 'quake' ? `depth ${(+ev.depth || 0).toFixed(0)} km` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : '';
+  const x = ev.kind === 'quake' ? `depth ${U.km(+ev.depth || 0)}` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : '';
   return [t, s, x, 'No headlines about it yet'].filter(Boolean).join('   ●   ');
 }
 
@@ -3501,7 +3606,7 @@ function liveDefault() { // what the Live tab plays: your pick for this event, a
 }
 function renderLive() {
   const el = pane('live'), ev = M.ev;
-  if (ev.kind === 'space') { renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; }
+  if (ev.kind === 'space') { M.live = null; ptab('live').classList.remove('rec'); renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; } // no stream is playing, so a pop-out must not restart the last one
   const k = liveDefault();
   if (!k) { // a launch with no webcast to show here: its countdown
     el.innerHTML = launchPoster(!M.vids ? 'Looking for the webcast…' : M.vids.ext ? 'Its webcast plays on another site: the link is below' : 'No webcast listed yet. Live news channels are below');
@@ -3555,7 +3660,7 @@ function satView() {
 }
 function imgTry(img, urls, onFail) { // GIBS map servers sometimes answer with an error page, so try again, then the other satellite
   let i = 0;
-  img.onerror = () => { if (i < urls.length) img.src = urls[i++]; else { img.hidden = true; onFail?.(); } };
+  img.onerror = () => { if (!img.isConnected) return; if (i < urls.length) img.src = urls[i++]; else { img.hidden = true; onFail?.(); } }; // a replaced view stops retrying
   img.onload = () => { img.hidden = false; };
   img.src = urls[i++];
 }
@@ -3623,7 +3728,7 @@ function renderStage(el, list, kind) { // one photo at a time with its caption, 
   el.innerHTML = `<div class="ph ${kind}"><a href="${esc(p.href || p.src)}" target="_blank" rel="noopener noreferrer" title="Open the source"><img src="${esc(p.src)}" alt="${esc(p.cap)}" referrerpolicy="no-referrer"></a>
     <div class="cap">${esc(clip(p.cap, 150))}<small>${esc(clip(p.credit, 90))}</small></div>
     ${list.length > 1 ? `<button class="nav p" data-pn="-1" aria-label="Previous">‹</button><button class="nav n" data-pn="1" aria-label="Next">›</button><span class="ct">${i + 1} / ${list.length}</span>` : ''}</div>`;
-  el.querySelector('img').onerror = () => { if (kind !== 'photos') return; const j = M.photos.indexOf(p); if (j >= 0) M.photos.splice(j, 1); setCounts(); renderPhotos(); renderChips(); }; // a picture that won't load drops out
+  el.querySelector('img').onerror = function () { if (kind !== 'photos' || !this.isConnected) return; const j = M.photos?.indexOf(p) ?? -1; if (j < 0) return; M.photos.splice(j, 1); setCounts(); renderPhotos(); renderChips(); }; // a picture that won't load drops out
 }
 
 /* ---------- Headlines ---------- */
@@ -3658,20 +3763,24 @@ pq('.pip-h').addEventListener('pointerdown', e => {
   h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; pip.classList.remove('drag'); savePip(); };
 });
 pq('.pip-h').addEventListener('dblclick', e => { if (!e.target.closest('button') && !pipWin) { M.pos = null; savePip(); placePip(); } }); // double-click the title bar to put it back
+let popping = false;
 async function popOut() { // Document Picture-in-Picture: Chrome and Edge 116 or later, on a computer
   if (pipWin) { pipWin.close(); return; }
-  let w;
+  if (popping) return; // a double click must not open two windows
+  let w; popping = true;
   try { w = await window.documentPictureInPicture.requestWindow({ width: Math.round(pip.offsetWidth), height: Math.round(pip.offsetHeight) }); }
   catch (e) { toast(`This browser can't pop the window out (${e.message})`); return; }
+  finally { popping = false; }
+  minPip(false); // so the button doesn't say Restore once the window comes back
   for (const s of document.styleSheets) {
     try { const st = w.document.createElement('style'); st.textContent = [...s.cssRules].map(r => r.cssText).join('\n'); w.document.head.append(st); }
     catch { if (s.href) { const l = w.document.createElement('link'); l.rel = 'stylesheet'; l.href = s.href; w.document.head.append(l); } }
   }
   w.document.title = 'Event media · Live Weather Globe';
-  pipWin = w; w.document.body.classList.add('pipwin'); pip.classList.remove('min'); pip.classList.add('out'); w.document.body.append(pip);
+  pipWin = w; w.document.body.classList.add('pipwin'); pip.classList.add('out'); w.document.body.append(pip);
   pq('[data-pip="out"]').title = 'Put it back on the globe';
   if (M.live) playLive(M.live);
-  w.addEventListener('pagehide', pipBack, { once: true });
+  w.addEventListener('pagehide', () => { if (pipWin === w) pipBack(); }, { once: true });
   const chk = setInterval(() => { if (!pipWin || pipWin !== w) clearInterval(chk); else if (w.closed) pipBack(); }, 1000);
 }
 function pipBack() { // the pop-out window closed: the media window returns to the page
@@ -3711,23 +3820,36 @@ addEventListener('resize', () => { if (!pip.hidden) placePip(); });
    Search (Open-Meteo geocoding)
    ===================================================================== */
 const q = $('#q'), qres = $('#qres'); let qT;
+// each search has a number, so a slow answer for "par" can't replace the one for "paris"
+let qSeq = 0;
+async function runSearch(v) {
+  const id = ++qSeq;
+  try {
+    const js = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=6&language=en`);
+    if (id !== qSeq) return false;
+    const r = js.results || [];
+    qres.innerHTML = r.length ? r.map((p, i) => `<button data-i="${i}">${esc(p.name)} <small>${esc([p.admin1, p.country].filter(Boolean).join(', '))}</small></button>`).join('') : '<button disabled><small>No matches</small></button>';
+    qres.style.display = 'block'; qres._r = r; qres._v = v;
+  } catch (e) { if (id !== qSeq) return false; qres.innerHTML = `<button disabled><small>Search unavailable (${esc(e.message)})</small></button>`; qres.style.display = 'block'; }
+  return true;
+}
 q.addEventListener('input', () => {
-  clearTimeout(qT); const v = q.value.trim(); if (v.length < 2) { qres.style.display = 'none'; return; }
-  qT = setTimeout(async () => {
-    try {
-      const js = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=6&language=en`);
-      const r = js.results || [];
-      qres.innerHTML = r.length ? r.map((p, i) => `<button data-i="${i}">${p.name} <small>${[p.admin1, p.country].filter(Boolean).join(', ')}</small></button>`).join('') : '<button disabled><small>No matches</small></button>';
-      qres.style.display = 'block'; qres._r = r;
-    } catch (e) { qres.innerHTML = `<button disabled><small>Search unavailable (${e.message})</small></button>`; qres.style.display = 'block'; }
-  }, 300);
+  clearTimeout(qT); const v = q.value.trim(); if (v.length < 2) { qSeq++; qres.style.display = 'none'; return; }
+  qT = setTimeout(() => runSearch(v), 300);
 });
 qres.addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return; const p = qres._r[+b.dataset.i];
   qres.style.display = 'none'; q.value = p.name; q.blur();
-  flyTo(p.latitude, p.longitude, 1.9); openWeather(p.latitude, p.longitude, [p.name, p.admin1 || p.country].filter(Boolean).join(', '));
+  // countries from higher up, states a little closer, towns close enough for their names to show
+  const fc = String(p.feature_code || ''), d = /^PCL/.test(fc) ? 2.4 : fc === 'ADM1' ? 1.6 : Math.min(camera.position.length(), 1.35);
+  flyTo(p.latitude, p.longitude, d); openWeather(p.latitude, p.longitude, [p.name, p.admin1 || p.country].filter(Boolean).join(', '));
 });
-q.addEventListener('keydown', e => { if (e.key === 'Enter') qres.querySelector('button[data-i]')?.click(); if (e.key === 'Escape') { qres.style.display = 'none'; q.blur(); } });
+q.addEventListener('keydown', async e => {
+  if (e.key === 'Enter') { // results for an older spelling are not what was typed: search now, then take the first
+    const v = q.value.trim(); if (v.length < 2) return;
+    if (qres._v !== v) { clearTimeout(qT); if (!(await runSearch(v))) return; }
+    qres.querySelector('button[data-i]')?.click();
+  } if (e.key === 'Escape') { qres.style.display = 'none'; q.blur(); } });
 document.addEventListener('click', e => { if (!e.target.closest('.search')) qres.style.display = 'none'; });
 
 /* =====================================================================
@@ -3773,26 +3895,35 @@ const LAYERS = [
     ['stars', 'Stars & sun', null, null, null],
   ] },
 ];
-let currentTab = 'layers';
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { currentTab = b.dataset.tab; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); renderPanel(); });
-function sw(key, checked) { return `<label class="sw"><input type="checkbox" data-layer="${key}" ${checked ? 'checked' : ''} aria-label="${key}"><span></span></label>`; }
+let currentTab = ['layers', 'threats', 'events', 'filters', 'sources'].includes(S.ui.tab) ? S.ui.tab : 'layers';
+// the panel's tab is remembered between visits
+function showPanelTab(tab) {
+  currentTab = tab; S.ui.tab = tab; saveSettings();
+  document.querySelectorAll('.tabs button').forEach(x => { x.classList.toggle('on', x.dataset.tab === tab); x.setAttribute('aria-selected', x.dataset.tab === tab); });
+  renderPanel();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showPanelTab(b.dataset.tab));
+if (currentTab !== 'layers') document.querySelectorAll('.tabs button').forEach(x => { x.classList.toggle('on', x.dataset.tab === currentTab); x.setAttribute('aria-selected', x.dataset.tab === currentTab); });
+function sw(key, checked, nm = key) { return `<label class="sw"><input type="checkbox" data-layer="${key}" ${checked ? 'checked' : ''} aria-label="${esc(nm)}"><span></span></label>`; }
 function slider(id, label, min, max, step, val, fmt = v => v) { return `<div class="ctl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`; }
 function renderPanel() {
   const body = $('#panelBody'); const st = body.scrollTop;
+  // the panel is rebuilt as HTML, so remember which control had keyboard focus and put it back afterwards
+  const a = document.activeElement, fk = a && body.contains(a) ? (a.id ? '#' + CSS.escape(a.id) : [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('') || null) : null;
   if (currentTab === 'layers') {
     let h = `<h4>Colour field</h4><div class="seg" id="fieldSeg">${[['none', 'None'], ...Object.entries(FIELDS).map(([k, f]) => [k, f.label.replace(' (model)', '').replace('Sea-level pressure', 'Pressure').replace('Storm energy (CAPE)', 'CAPE').replace('Relative humidity', 'Humidity')])].map(([k, l]) => `<button data-field="${k}" class="${S.field === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     if (S.field !== 'none') h += slider('op-field', 'Opacity', 0.1, 1, 0.05, S.opacity.field, v => Math.round(v * 100) + '%');
     for (const g of LAYERS) {
       h += `<h4>${g.title}</h4>`;
       for (const [key, nm, sb, op, src] of g.items) {
-        h += `<div class="item"><div class="nm">${nm}</div>${sw(key, S.layers[key])}${sb || src ? `<div class="sb">${src ? sdot(src) : ''}${sb || ''}</div>` : ''}`;
+        h += `<div class="item"><div class="nm">${nm}</div>${sw(key, S.layers[key], nm)}${sb || src ? `<div class="sb">${src ? sdot(src) : ''}${sb || ''}</div>` : ''}`;
         if (S.layers[key] && op) h += slider('op-' + op, 'Opacity', 0.1, 1, 0.05, S.opacity[op], v => Math.round(v * 100) + '%');
         if (S.layers[key] && key === 'radar') h += `<div class="ctl"><button class="mini" id="radarAnim">${radar.anim ? '■ Stop loop' : '▶ Play last 2 hours'}</button></div>`;
         h += `</div>`;
       }
     }
     h += `<h4>Units</h4><div class="seg"><button data-units="metric" class="${S.units === 'metric' ? 'on' : ''}">Metric</button><button data-units="imperial" class="${S.units === 'imperial' ? 'on' : ''}">Imperial</button></div>
-    <p class="note" style="margin-top:14px">Drag to rotate, scroll to zoom, double-click to dive in, click anywhere for a local forecast. Keys: <kbd>R</kbd> rotate, <kbd>L</kbd> panel, <kbd>Space</kbd> day cycle.</p>`;
+    <p class="note" style="margin-top:14px">Drag to rotate, scroll to zoom, double-click to dive in, click anywhere for a local forecast. Keys: <kbd>R</kbd> rotate, <kbd>L</kbd> panel, <kbd>T</kbd> threats, <kbd>N</kbd> news, <kbd>M</kbd> media, <kbd>Space</kbd> day cycle. <button class="mini" id="showHelp">All shortcuts (?)</button></p>`;
     body.innerHTML = h;
   } else if (currentTab === 'filters') {
     const F = S.filters;
@@ -3810,7 +3941,7 @@ function renderPanel() {
       <h4>Tropical cyclones</h4>
       <div class="ctl"><label>Minimum</label><select id="f-stormmin">${CAT.map(c => `<option value="${c[0]}" ${F.stormMin == c[0] ? 'selected' : ''}>${c[1]}${c[0] ? ' (' + c[0] + '+ kt)' : ' and up'}</option>`).join('')}</select></div>
       <h4>Severe weather alerts</h4>
-      <div class="chips" id="alertChips">${Object.entries(ALERT_CATS).map(([k, [l, c]]) => `<span class="chip ${F.alertTypes[k] ? '' : 'off'}" data-acat="${k}"><i style="background:${c}"></i>${l} <small>${alerts.filter(a => a.cat === k).length}</small></span>`).join('')}</div>
+      <div class="chips" id="alertChips">${Object.entries(ALERT_CATS).map(([k, [l, c]]) => `<button type="button" class="chip ${F.alertTypes[k] ? '' : 'off'}" data-acat="${k}" aria-pressed="${!!F.alertTypes[k]}"><i style="background:${c}"></i>${l} <small>${alerts.filter(a => a.cat === k).length}</small></button>`).join('')}</div>
       <h4>Earthquakes</h4>
       ${slider('f-qmin', 'Min mag.', 2.5, 7, 0.1, F.quakeMin, v => 'M' + (+v).toFixed(1))}
       <div class="ctl"><label>Period</label><div class="seg"><button data-qper="day" class="${F.quakePeriod === 'day' ? 'on' : ''}">24 hours</button><button data-qper="week" class="${F.quakePeriod === 'week' ? 'on' : ''}">7 days</button></div></div>
@@ -3818,13 +3949,13 @@ function renderPanel() {
       <div class="seg">${[['Green', 'All levels'], ['Orange', 'Orange and red'], ['Red', 'Red only']].map(([k, l]) => `<button data-gdmin="${k}" class="${F.gdacsMin === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <h4>World events</h4>
       <div class="ctl"><label>Show</label><div class="seg">${[[1, 'Today'], [2, '2 days'], [3, '3 days']].map(([k, l]) => `<button data-edays="${k}" class="${F.eventDays === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="chips" id="newsChips" style="margin-top:8px">${Object.entries(NEWS).filter(([k]) => k !== 'conflict').map(([k, [l, c]]) => `<span class="chip ${F.newsCats[k] ? '' : 'off'}" data-ncat="${k}"><i style="background:${c}"></i>${l} <small>${wikiEvents.filter(e => e.cat === k && e.day < F.eventDays).length}</small></span>`).join('')}</div>
+      <div class="chips" id="newsChips" style="margin-top:8px">${Object.entries(NEWS).filter(([k]) => k !== 'conflict').map(([k, [l, c]]) => `<button type="button" class="chip ${F.newsCats[k] ? '' : 'off'}" data-ncat="${k}" aria-pressed="${!!F.newsCats[k]}"><i style="background:${c}"></i>${l} <small>${wikiEvents.filter(e => e.cat === k && e.day < F.eventDays).length}</small></button>`).join('')}</div>
       <p class="note">These categories set what the World news events layer shows. Conflict and attacks have their own layer.</p>
       <div style="margin-top:16px"><button class="mini" id="resetAll">Reset all settings</button></div>`;
   } else if (currentTab === 'threats') {
     body.innerHTML = renderThreats();
   } else if (currentTab === 'events') {
-    const nowS = (Date.now() - T0) / 1000; let lmin = 0; const cut = Date.now() - 60e3; L.recent = L.recent.filter(t => t > cut); lmin = L.recent.length;
+    const nowS = (Date.now() - T0) / 1000; const lmin = recentCount();
     const st2 = storms.filter(s => (s.kts || 0) >= S.filters.stormMin).sort((a, b) => (b.kts || 0) - (a.kts || 0));
     const big = quakeData.filter(q => q.mag >= Math.max(5, S.filters.quakeMin)).sort((a, b) => b.mag - a.mag).slice(0, 8);
     const al = Object.entries(ALERT_CATS).map(([k, [l, c]]) => [l, c, alerts.filter(a => a.cat === k).length]).filter(a => a[2]);
@@ -3832,16 +3963,18 @@ function renderPanel() {
     body.innerHTML = `<h4>Lightning</h4><div class="note">${L.connected ? `<b style="color:var(--accent2)">${lmin}</b> strikes in the last minute worldwide · ${Math.min(L.count, LMAX).toLocaleString()} received this session` : status.lightning?.msg || 'Not connected'}</div>
       ${hot.length ? `<div class="list">${hot.map(h => `<button data-fly="${h.lat},${h.lon}"><span>Hotspot ${h.lat.toFixed(0)}°, ${h.lon.toFixed(0)}°</span><small>${h.n} strikes / 15 min</small></button>`).join('')}</div>` : ''}
       ${grid ? `<div class="note" style="margin-top:6px">${grid.cells || 0} model grid points report thunderstorms right now.</div>` : ''}
-      <h4>Tropical cyclones</h4>${st2.length ? `<div class="list">${st2.map((s, i) => `<button data-storm="${storms.indexOf(s)}"><span>${s.title}</span><small style="color:${catOf(s.kts)[2]}">${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}</small></button>`).join('')}</div>` : `<div class="note">${status.storms?.state === 'ok' ? 'No active tropical systems.' : status.storms?.msg || 'Loading…'}</div>`}
-      <h4>US alerts</h4>${al.length ? `<div class="chips">${al.map(([l, c, n]) => `<span class="chip"><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>` : `<div class="note">${status.alerts?.msg || 'Loading…'}</div>`}
-      <h4>Significant earthquakes</h4>${big.length ? `<div class="list">${big.map(q => `<button data-fly="${q.lat},${q.lon}"><span>M${q.mag.toFixed(1)} ${q.place || ''}</span><small>${ago(q.t)}</small></button>`).join('')}</div>` : '<div class="note">None M5+ in the selected period (turn on the Earthquakes layer to load).</div>'}
+      <h4>Tropical cyclones</h4>${st2.length ? `<div class="list">${st2.map((s, i) => `<button data-storm="${storms.indexOf(s)}"><span>${esc(s.title)}</span><small style="color:${catOf(s.kts)[2]}">${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}</small></button>`).join('')}</div>` : `<div class="note">${!S.layers.storms ? 'Turn on the tropical cyclones layer to load them.' : status.storms?.state === 'ok' ? 'No active tropical systems.' : esc(status.storms?.msg || 'Loading…')}</div>`}
+      <h4>US alerts</h4>${al.length ? `<div class="chips">${al.map(([l, c, n]) => `<span class="chip"><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>` : `<div class="note">${!S.layers.alerts ? 'Turn on the US severe alerts layer to load them.' : esc(status.alerts?.msg || 'Loading…')}</div>`}
+      <h4>Significant earthquakes</h4>${big.length ? `<div class="list">${big.map(q => `<button data-fly="${q.lat},${q.lon}"><span>M${q.mag.toFixed(1)} ${esc(q.place || '')}</span><small>${ago(q.t)}</small></button>`).join('')}</div>` : '<div class="note">None M5+ in the selected period (turn on the Earthquakes layer to load).</div>'}
       <h4>Upcoming rocket launches</h4>${launches.length ? `<div class="list">${launches.slice(0, 6).map((l, i) => `<button data-launch="${i}"><span>${esc(l.name)}</span><small>${countdown(l.net)}</small></button>`).join('')}</div>` : `<div class="note">${S.layers.launches ? esc(status.launches?.msg || 'Loading…') : 'Turn on the Rocket launches layer to load them.'}</div>`}
       <h4>Jump to</h4><div class="seg">${[['N. America', 40, -100], ['S. America', -15, -60], ['Europe', 50, 12], ['Africa', 5, 20], ['Asia', 30, 100], ['Oceania', -25, 140], ['Arctic', 80, 0], ['Antarctica', -80, 0]].map(([n, a, o]) => `<button data-fly="${a},${o},2.6">${n}</button>`).join('')}</div>`;
   } else {
     body.innerHTML = `<h4>Data sources</h4>${Object.entries(SOURCES).map(([k, [n, d]]) => `<div class="src">${sdot(k)}<div><b>${n}</b></div><small>${status[k]?.msg ? status[k].msg + ' · ' : ''}${d}${status[k]?.t ? ' · checked ' + fmtTime(status[k].t) : ''}</small></div>`).join('')}
-      <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>`;
+      <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 to 60 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>
+      <p class="note">Licences: weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0); world events text from Wikipedia (CC BY-SA 4.0); UK travel advice contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS, EONET), NOAA and USGS. Borders from Natural Earth (public domain). Disaster alerts © GDACS; outbreak reports © WHO.</p>`;
   }
   body.scrollTop = st; renderStatus2();
+  if (fk) body.querySelector(fk)?.focus({ preventScroll: true });
 }
 function renderStatus2() { document.querySelectorAll('[data-sdot]').forEach(el => { el.className = 'sdot ' + (status[el.dataset.sdot]?.state || ''); el.title = status[el.dataset.sdot]?.msg || ''; }); }
 function lightningHotspots() {
@@ -3880,12 +4013,13 @@ panelBody.addEventListener('input', e => {
   saveSettings();
 });
 // on phones the panel covers the middle of the globe, so get it out of the way after a jump
-function sheetAway() { if (innerWidth < 760) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } }
+function sheetAway() { if (phone()) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } }
 panelBody.addEventListener('click', e => {
   const t = e.target.closest('button,[data-acat],[data-ncat]'); if (!t) return;
   if (t.dataset.field) { S.field = t.dataset.field; saveSettings(); buildField(); renderPanel(); updateLegend(); }
-  if (t.dataset.units) { S.units = t.dataset.units; saveSettings(); renderPanel(); updateLegend(); }
+  if (t.dataset.units) { S.units = t.dataset.units; saveSettings(); renderPanel(); updateLegend(); if (!popup.hidden && openWeather.last && popup.querySelector('.pp-now')) openWeather(...openWeather.last); } // redraw an open forecast in the new units
   if (t.id === 'radarAnim') toggleRadarAnim();
+  if (t.id === 'showHelp') openPopup(helpHtml());
   if (t.dataset.acat) { const k = t.dataset.acat; S.filters.alertTypes[k] = !S.filters.alertTypes[k]; saveSettings(); drawAlerts(); renderPanel(); }
   if (t.dataset.qper) { S.filters.quakePeriod = t.dataset.qper; saveSettings(); renderPanel(); safe(loadQuakes, 'quakes'); }
   if (t.dataset.fly) { const [a, o, d] = t.dataset.fly.split(',').map(Number); flyTo(a, o, d || 1.9); }
@@ -3907,10 +4041,13 @@ const srcKey = { fires: 'eonet', volcanoes: 'eonet' };
 Object.assign(lazy, { gdacs: () => feed('gdacs', loadGdacs), conflict: () => feed('wiki', loadWiki), news: () => feed('wiki', loadWiki), outbreaks: () => feed('who', loadWho), travel: () => feed('fcdo', loadTravel), launches: () => feed('launches', loadLaunches), headlines: () => feed('headlines', loadHeadlines) });
 Object.assign(srcKey, { conflict: 'wiki', news: 'wiki', outbreaks: 'who', travel: 'fcdo' });
 async function safe(fn, key) { try { await fn(); } catch (e) { setStatus(key, 'error', e.message); console.warn(key, e); scheduleThreat(); } }
+// one load per source at a time: a second Refresh (or the timer) joins the load already running instead of racing it
+const inflight = {};
+function run(k, fn) { return inflight[k] ||= safe(fn, k).finally(() => { delete inflight[k]; }); }
 function ensure(key) {
   const k = srcKey[key] || key;
-  if (!lazy[key] || loaded.has(k)) return;
-  loaded.add(k); safe(lazy[key], k);
+  if (!lazy[key] || (loaded.has(k) && status[k]?.state !== 'error')) return; // a layer that failed retries when switched back on
+  loaded.add(k); run(k, lazy[key]);
 }
 function setLayer(key, on) {
   S.layers[key] = on; saveSettings();
@@ -3918,6 +4055,7 @@ function setLayer(key, on) {
   if (key === 'lightning') { on ? (L.fails = 0, connectLightning()) : (disconnectLightning(), setStatus('lightning', '', 'off')); }
   if (key === 'satbase') applyBase();
   if (key === 'media' && !on) closeMedia();
+  if (key === 'radar' && !on && radar.anim) stopRadarAnim();
   applyVisibility(); renderPanel(); updateLegend();
 }
 function applyVisibility() {
@@ -3937,7 +4075,7 @@ function applyVisibility() {
   if (borders) borders.visible = Ly.borders; graticule.visible = Ly.graticule;
   atmo.visible = Ly.atmosphere; stars.visible = Ly.stars; sunSprite.visible = Ly.stars;
   earthMat.uniforms.nightLights.value = Ly.nightLights ? 1 : 0; earthMat.uniforms.showTerm.value = Ly.terminator ? 1 : 0;
-  controls.autoRotate = S.autorotate; $('#btnRotate').classList.toggle('on', S.autorotate);
+  controls.autoRotate = S.autorotate; $('#btnRotate').classList.toggle('on', S.autorotate); $('#btnRotate').setAttribute('aria-pressed', S.autorotate);
   newsBtn.hidden = !Ly.headlines; if (!Ly.headlines) toggleNews(false);
   cityLabelsDirty = true;
 }
@@ -3958,41 +4096,66 @@ function fieldFmt(f) {
   if (f.unit === '°C') return v => U.tempN(v);
   if (f.unit === 'm/s') return v => U.wind(v).replace(' ', '');
   if (f.unit === 'hPa') return v => S.units === 'metric' ? v : (v * 0.02953).toFixed(1);
+  if (f.unit === 'mm/h') return v => S.units === 'metric' ? v + '' : (v / 25.4).toFixed(2);
   return v => v + (f.unit === '%' ? '%' : '');
 }
 function updateLegend() {
   const out = [];
-  const f = FIELDS[S.field]; if (f) out.push(legendBar(f.label + (f.unit === '°C' || f.unit === 'm/s' || f.unit === 'hPa' ? '' : ` (${f.unit})`), f.stops, fieldFmt(f)));
+  const f = FIELDS[S.field], m = S.units === 'metric', unitLbl = f && { '°C': m ? '°C' : '°F', hPa: m ? 'hPa' : 'inHg', 'mm/h': m ? 'mm/h' : 'in/h', 'm/s': '' }[f.unit];
+  if (f) out.push(legendBar(f.label + (unitLbl ? ` (${unitLbl})` : unitLbl === '' ? '' : ` (${f.unit})`), f.stops, fieldFmt(f)));
   if (S.layers.wind && grid) out.push(legendBar('Wind particles', [[0, '#9fd8ff'], [8, '#f4ffd0'], [17, '#ffad4a'], [33, '#ff3fd0']], v => U.wind(v).replace(' ', '')));
   if (S.layers.lightning) out.push(`<div class="lg glass"><b>Lightning age</b><div class="bar" style="background:linear-gradient(90deg,#fff,#ffe04d 25%,#f24d26)"></div><div class="ticks"><span>now</span><span>${Math.round(S.filters.lightningWindow / 2)} min</span><span>${S.filters.lightningWindow} min</span></div></div>`);
   if (S.layers.radar && radar.time) out.push(`<div class="lg glass"><b>Radar ${radar.anim ? '(loop) ' : ''}${fmtTime(radar.time)}</b><div class="bar" style="background:linear-gradient(90deg,#88ddee,#0099cc,#0077aa,#ffee00,#ffaa00,#ff4400,#c10000,#ff00ff)"></div><div class="ticks"><span>light</span><span>moderate</span><span>extreme</span></div></div>`);
   if (S.layers.storms && storms.length) out.push(`<div class="lg glass"><b>Cyclone category</b><div class="keys">${CAT.map(c => `<span><i style="background:${c[2]}"></i>${c[1]}</span>`).join('')}</div></div>`);
   if (S.layers.alerts && alerts.length) out.push(`<div class="lg glass"><b>US alerts</b><div class="keys">${Object.entries(ALERT_CATS).filter(([k]) => S.filters.alertTypes[k]).map(([, [l, c]]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div></div>`);
-  if (S.layers.quakes) out.push(`<div class="lg glass"><b>Earthquake depth</b><div class="keys"><span><i style="background:#ffd23f"></i>&lt;70 km</span><span><i style="background:#ff8a3d"></i>70–300</span><span><i style="background:#e0445a"></i>&gt;300 km</span></div></div>`);
+  if (S.layers.quakes) out.push(`<div class="lg glass"><b>Earthquake depth</b><div class="keys"><span><i style="background:#ffd23f"></i>&lt;${U.km(70)}</span><span><i style="background:#ff8a3d"></i>${U.km(70).split(' ')[0]}–${U.km(300)}</span><span><i style="background:#e0445a"></i>&gt;${U.km(300)}</span></div></div>`);
   const ek = [];
-  if (S.layers.gdacs && gdacsData.length) for (const l of ['Red', 'Orange', 'Green']) ek.push(['tri', GD_COL[l], l + ' alert']);
+  if (S.layers.gdacs && gdacsData.length) for (const l of ['Red', 'Orange', 'Green']) if (GD_RANK[l] >= (GD_RANK[S.filters.gdacsMin] || 0)) ek.push(['tri', GD_COL[l], l + ' alert']);
+  if (S.layers.fires && eonetData.fires.length) ek.push(['', '#ff6a2a', 'Wildfire']);
+  if (S.layers.volcanoes && eonetData.volcanoes.length) ek.push(['', '#ff2f6d', 'Volcano']);
   if (S.layers.conflict && wikiEvents.length) ek.push(['dia', NEWS.conflict[1], 'Conflict']);
   if (S.layers.news && wikiEvents.length) for (const [k, v] of Object.entries(NEWS)) if (k !== 'conflict' && S.filters.newsCats[k]) ek.push(['', v[1], v[2]]);
   if (S.layers.outbreaks && whoPts.length) ek.push(['ring', '#46f0c0', 'Outbreak']);
   if (S.layers.launches && launches.length) ek.push(['sq', '#c9b6ff', 'Launch']);
   if (ek.length) out.push(`<div class="lg glass"><b>Threats & events</b><div class="keys">${ek.map(([c, col, l]) => `<span><i class="${c}" style="--c:${col}${c === 'tri' ? '' : ';background:' + col}"></i>${l}</span>`).join('')}</div></div>`);
   if (S.layers.travel && travelReady) out.push(`<div class="lg glass"><b>UK travel advice</b><div class="keys">${['all', 'essential', 'allParts', 'essentialParts'].map(k => `<span><i class="${ADV[k].hatch ? 'hatch' : ''}" style="--c:${ADV[k].c};background:${ADV[k].c}"></i>${ADV[k].s}</span>`).join('')}</div></div>`);
-  $('#legend').innerHTML = out.slice(0, 8).join('');
+  $('#legend').innerHTML = out.slice(0, 9).join('');
 }
 
 /* =====================================================================
    Top bar & time controls
    ===================================================================== */
-$('#btnPanel').onclick = () => { const p = $('#panel'); p.classList.toggle('hidden'); $('#btnPanel').classList.toggle('on', !p.classList.contains('hidden')); if (!p.classList.contains('hidden') && innerWidth < 760) toggleNews(false); }; // phones have room for one sheet
+$('#btnPanel').onclick = () => {
+  const p = $('#panel'), open = p.classList.toggle('hidden') === false; $('#btnPanel').classList.toggle('on', open); $('#btnPanel').setAttribute('aria-expanded', open);
+  if (open && phone()) toggleNews(false); // phones have room for one sheet
+  if (!phone()) { S.ui.panel = open; saveSettings(); }
+  if (!pip.hidden) placePip(); // the docked media window sits beside the panel
+};
 $('#btnRotate').onclick = () => { S.autorotate = !S.autorotate; saveSettings(); applyVisibility(); };
-$('#btnRefresh').onclick = () => { toast('Refreshing live data…'); refreshAll(true); };
-$('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); currentTab = 'threats'; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'threats')); renderPanel(); };
+$('#btnRefresh').onclick = async () => {
+  const b = $('#btnRefresh'); if (b.disabled) return;
+  b.disabled = true; b.classList.add('busy'); toast('Refreshing live data…', 60e3);
+  try { await refreshAll(true); } finally { b.disabled = false; b.classList.remove('busy'); }
+  const bad = Object.keys(status).filter(k => status[k].state === 'error').length;
+  toast(bad ? `Updated · ${pl(bad, 'source')} failed (see the Sources tab)` : 'Live data updated');
+};
+$('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); showPanelTab('threats'); };
 const tslider = $('#tslider');
 tslider.oninput = () => { sunOffsetH = +tslider.value; };
 $('#btnNow').onclick = () => { sunOffsetH = 0; tslider.value = 0; playing = false; $('#btnPlay').textContent = '▶'; };
-$('#btnPlay').onclick = () => { playing = !playing; $('#btnPlay').textContent = playing ? '❚❚' : '▶'; };
+$('#btnPlay').onclick = () => { playing = !playing; const b = $('#btnPlay'); b.textContent = playing ? '❚❚' : '▶'; b.setAttribute('aria-pressed', playing); b.setAttribute('aria-label', playing ? 'Pause day/night cycle' : 'Play day/night cycle'); };
+function helpHtml() {
+  const row = (k, d) => `<div><small>${k}</small><span>${d}</span></div>`;
+  return `<div class="pp-h"><div><h3>Keyboard and mouse</h3><small>Press ? any time</small></div><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="pp-grid" style="margin-top:12px">${[['Drag', 'Spin the globe'], ['Scroll or pinch', 'Zoom (at the pointer)'], ['Double-click', 'Dive in'], ['Click', 'Forecast, or the event under the pointer'],
+    ['<kbd>R</kbd>', 'Auto-rotate'], ['<kbd>L</kbd>', 'Layers panel'], ['<kbd>T</kbd>', 'Threat assessment'], ['<kbd>N</kbd>', 'News list'], ['<kbd>M</kbd>', 'Event media window'],
+    ['<kbd>+</kbd> <kbd>−</kbd>', 'Zoom in and out'], ['<kbd>Space</kbd>', 'Play the day/night cycle'], ['<kbd>Esc</kbd>', 'Close the popup and news list']].map(([k, d]) => row(k, d)).join('')}</div>`;
+}
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts such as Ctrl + and Ctrl R alone
+  // text fields keep their keys (sliders and switches don't, so shortcuts still work after using one); leave browser shortcuts such as Ctrl + and Ctrl R alone
+  const tg = e.target;
+  if (tg.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { openPopup(helpHtml()); return; }
   if (e.key === 'r' || e.key === 'R') $('#btnRotate').click();
   if (e.key === 'l' || e.key === 'L') $('#btnPanel').click();
   if (e.key === 't' || e.key === 'T') $('#threatBtn').click();
@@ -4000,34 +4163,51 @@ addEventListener('keydown', e => {
   if (e.key === 'm' || e.key === 'M') toggleMedia();
   if (e.key === '+' || e.key === '=') zoomBy(1 / 1.6);
   if (e.key === '-' || e.key === '_') zoomBy(1.6);
-  if (e.key === ' ') { e.preventDefault(); $('#btnPlay').click(); }
+  if (e.key === ' ' && !tg.closest?.('button,a,input,[tabindex],[role]')) { e.preventDefault(); $('#btnPlay').click(); } // Space still presses a focused button
   if (e.key === 'Escape') { popup.hidden = true; removeLabels('pin'); toggleNews(false); }
 });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-if (innerWidth < 760) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); }
+addEventListener('resize', () => {
+  const pr = Math.min(devicePixelRatio, 2); // browser zoom or a move to another screen changes it
+  if (pr !== renderer.getPixelRatio()) { renderer.setPixelRatio(pr); lMat.uniforms.px.value = pr; for (const p of Object.values(pts)) p.material.uniforms.px.value = pr; }
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+});
+if (phone() || !S.ui.panel) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } // phones start with it closed; desktops as left
 
 const subsolarLbl = (() => { const el = document.createElement('div'); el.className = 'subsolar'; el.title = 'Subsolar point (sun directly overhead)'; return addLabel(el, 0, 0, 'sun', 1.004); })();
 
 /* =====================================================================
    Refresh cycle
    ===================================================================== */
-async function refreshAll(force = false) {
-  gridPromise = loadGrid(force).catch(e => { setStatus('grid', 'error', e.message); throw e; });
-  gridPromise.catch(() => {});
-  if (S.layers.clouds) safe(loadClouds, 'clouds');
+// auto = the 10-minute timer. It keeps the model grid for an hour (one grid fetch is 510 Open-Meteo calls, and the free
+// tier allows 10,000 a day) and leaves a running radar loop alone. The Refresh button still reloads everything.
+let lastRefresh = Date.now();
+async function refreshAll(force = false, auto = false) {
+  lastRefresh = Date.now();
+  const ps = [];
+  gridPromise = loadGrid(force && !auto, auto ? 60 * 60e3 : 30 * 60e3).catch(e => { setStatus('grid', 'error', e.message); throw e; });
+  gridPromise.catch(() => {}); ps.push(gridPromise);
+  if (S.layers.clouds) ps.push(run('clouds', loadClouds));
   for (const k of ['radar', 'imerg', 'sst', 'aurora', 'storms', 'alerts', 'quakes', 'fires', 'volcanoes']) {
     if (!S.layers[k]) { if (force) loaded.delete(srcKey[k] || k); continue; }
-    if (force || !loaded.has(srcKey[k] || k)) { loaded.add(srcKey[k] || k); safe(lazy[k], srcKey[k] || k); }
+    if (force || !loaded.has(srcKey[k] || k)) { loaded.add(srcKey[k] || k); ps.push(run(srcKey[k] || k, lazy[k])); }
   }
-  refreshThreats(force);
-  if (force) { radar.frames.forEach(f => f.tex.dispose()); radar.frames = []; if (radar.anim) stopRadarAnim(); }
+  ps.push(...(refreshThreats(force) || []));
+  if (force && !auto) { radar.frames.forEach(f => f.tex.dispose()); radar.frames = []; if (radar.anim) stopRadarAnim(); }
+  return Promise.allSettled(ps);
 }
-setInterval(() => refreshAll(true), 10 * 60e3);
+// background tabs and offline browsers skip the timer and catch up when they come back
+setInterval(() => { if (!document.hidden && navigator.onLine !== false) refreshAll(true, true); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine !== false && Date.now() - lastRefresh > 10 * 60e3) refreshAll(true, true); });
+addEventListener('online', () => { toast('Back online: refreshing live data'); refreshAll(true, true); if (S.layers.lightning && !L.ws) { L.fails = 0; connectLightning(); } });
+addEventListener('offline', () => toast('Offline: showing the last data received', 6000));
 
 /* =====================================================================
    Main loop
    ===================================================================== */
-const clock = $('#clock'); let lastT = performance.now(), lastClock = 0, lastEvents = 0;
+const clockFmt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); // the viewer's local time
+const clock = $('#clock'), panelEl = $('#panel'); let lastT = performance.now(), lastClock = 0, lastEvents = 0, windAcc = 0;
+// one bad record in a feed must not stop the globe redrawing: log each failing step once and carry on
+const guard = (k, f) => { try { f(); } catch (e) { if (!guard[k]) { guard[k] = 1; console.error(k, e); } } };
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
@@ -4037,23 +4217,26 @@ function frame(now) {
   subsolarLbl.pos.copy(ll2v(ss.lat, ss.lon, 1.004));
   if (now - lastClock > 500) {
     lastClock = now;
-    const utc = new Date().toISOString().slice(11, 19);
-    clock.textContent = `${utc} UTC · ${L.connected ? L.recent.filter(t => t > Date.now() - 60e3).length + ' strikes/min' : 'lightning offline'}`;
+    const nowD = new Date(), utc = nowD.toISOString().slice(11, 19);
+    clock.textContent = `${nowD.getTimezoneOffset() ? clockFmt.format(nowD) + ' · ' : ''}${phone() ? utc.slice(0, 5) : utc} UTC · ${L.connected ? recentCount() + ' strikes/min' : 'lightning offline'}`;
     $('#tlabel').innerHTML = sunOffsetH === 0 ? '<b>Live</b> · sun now' : `<b>${date.toISOString().slice(5, 16).replace('T', ' ')} UTC</b> · ${sunOffsetH > 0 ? '+' : ''}${sunOffsetH.toFixed(1)} h`;
-    if (L.recent.length > 20000) L.recent = L.recent.filter(t => t > Date.now() - 60e3);
+    // worldwide lightning never pauses for 90 s, so a silent socket is a dead one (often after sleep or a network change)
+    if (L.ws && Date.now() - L.lastMsg > 90e3 && L.lastMsg) { L.lastMsg = 0; setStatus('lightning', 'loading', 'stream went quiet, reconnecting…'); try { L.ws.close(); } catch {} }
   }
-  if ((currentTab === 'events' && now - lastEvents > 5000) || (currentTab === 'threats' && now - lastEvents > 60000)) { lastEvents = now; renderPanel(); }
-  stepFly(now); if (!fly) { controls.update(); stepZoom(dt); }
+  if (!panelEl.classList.contains('hidden') && ((currentTab === 'events' && now - lastEvents > 5000) || (currentTab === 'threats' && now - lastEvents > 60000))) { lastEvents = now; guard('panel', renderPanel); }
+  stepFly(now); if (!fly) { controls.update(dt); stepZoom(dt); } // dt keeps auto-rotate the same speed on 120 Hz screens
   const d = camera.position.length();
   controls.rotateSpeed = clamp((d - 1) * 0.45, 0.02, 1); // dragging moves the ground at about the speed of the pointer
+  controls.autoRotateSpeed = 0.35 * clamp((d - 1) / 2.3, 0.03, 1); // and auto-rotate slows down near the ground
   camera.near = clamp((d - 1) * 0.3, 0.0008, 0.1); camera.updateProjectionMatrix();
-  newsTick(now);
-  stepWind(dt);
+  guard('news', () => newsTick(now));
+  // wind trails advance one slot a step, so step at most ~75 times a second: same trail length on 60 and 120 Hz screens
+  windAcc += dt; if (windAcc >= 1 / 75) { const st = Math.min(windAcc, 0.1); windAcc = 0; guard('wind', () => stepWind(st)); }
   const tS = (Date.now() - T0) / 1000;
   flushStrikes(); lMat.uniforms.now.value = tS; lMat.uniforms.win.value = S.filters.lightningWindow * 60;
   auroraMat.uniforms.time.value = tS; for (const p of Object.values(pts)) p.material.uniforms.time.value = tS;
   renderer.render(scene, camera);
-  updateLabels(); updateCityLabels(now);
+  guard('labels', () => { updateLabels(); updateCityLabels(now); });
 }
 
 /* =====================================================================
@@ -4063,21 +4246,27 @@ function frame(now) {
   renderPanel(); applyVisibility(); applyOpacity(); updateLegend();
   requestAnimationFrame(frame);
   try { await loadEarth(); }
-  catch (e) { setStatus('textures', 'error', e.message); $('#loadmsg').textContent = 'Could not load Earth imagery (' + e.message + '). Check your connection.'; }
+  catch (e) { setStatus('textures', 'error', e.message); toast('Could not load Earth imagery (' + e.message + '). Check your connection and reload.', 12000); }
   $('#loader').classList.add('done');
+  if (firstVisit) setTimeout(() => toast('Drag to spin · click anywhere for a forecast · press ? for shortcuts', 8000), 900);
   if (S.layers.satbase) applyBase();
   if (S.layers.borders) ensure('borders');
   refreshAll(false);
   for (const k of ['radar', 'imerg', 'sst', 'aurora', 'storms', 'alerts', 'quakes', 'fires', 'volcanoes', 'clouds']) if (S.layers[k]) loaded.add(srcKey[k] || k);
   if (S.layers.lightning) connectLightning();
   gridPromise.then(() => { updateLegend(); renderPanel(); }).catch(() => {});
-})();
+})().catch(e => { console.error('boot', e); if (!$('#loader').classList.contains('done')) $('#loadmsg').textContent = 'The globe failed to start (' + e.message + '). Reload to try again.'; });
+// three.js already restores the context; this tells the viewer what happened
+let ctxLostT; canvas.addEventListener('webglcontextlost', () => { toast('Graphics were reset by the browser. Restoring…', 8000); ctxLostT = setTimeout(() => toast('Graphics could not be restored. Reload the page to continue.', 60000), 8000); });
+canvas.addEventListener('webglcontextrestored', () => { clearTimeout(ctxLostT); toast('Graphics restored'); });
 window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat() { return threat; }, get top() { return threatTop; },
   get data() { return { gdacsData, wikiEvents, whoData, whoPts, travel, launches, sigQuakes, spaceWx }; }, pts, flyTo, zoomBy, pick: pickGlobe, camPos: () => camera.position.toArray(),
   get news() { return { data: newsData, scope: newsScopeNow, sel: newsSel }; },
   get places() { return PLACES; }, getPlaces, focus, localNews, placesInText: (t, cs = []) => (PLACES && GAZ ? (PLACE_IDX ||= placeIndex(), placesInText(t, new Set(cs))) : null),
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
-  media: M, openMedia, closeMedia, mediaInfo, relatedNews };
+  media: M, openMedia, closeMedia, mediaInfo, relatedNews,
+  // pure helpers for tests/smoke.mjs
+  fn: { subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
 </script>
 </body>
 </html>
