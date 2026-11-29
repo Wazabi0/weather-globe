@@ -4263,7 +4263,9 @@ window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat
   get news() { return { data: newsData, scope: newsScopeNow, sel: newsSel }; },
   get places() { return PLACES; }, getPlaces, focus, localNews, placesInText: (t, cs = []) => (PLACES && GAZ ? (PLACE_IDX ||= placeIndex(), placesInText(t, new Set(cs))) : null),
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
-  media: M, openMedia, closeMedia, mediaInfo, relatedNews };
+  media: M, openMedia, closeMedia, mediaInfo, relatedNews,
+  // pure helpers for tests/smoke.mjs
+  fn: { subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
 </script>
 </body>
 </html>
