@@ -2690,8 +2690,11 @@ async function loadHeadlines() {
     catch (e) { if (NEWS_REPO === NEWS_HOME) throw e; D = await fetchJSON(newsUrl(NEWS_HOME), {}, 20000); }
     if (!Array.isArray(D?.items) || !Array.isArray(D.sources)) throw new Error('unexpected news.json format');
   } catch (e) { newsErr = true; if (!newsData) showTicker(); throw e; }
+  // if the collector falls behind, drop what is now older than three days and say how old the list is
+  const nowS = Date.now() / 1e3, behind = Date.now() - Date.parse(D.generated) > 3 * 3600e3;
+  D.items = D.items.filter(it => !it.p || nowS - it.p < 72 * 3600);
   tagHeadlines(D); tagPlaces(D.items); newsData = D; newsErr = false;
-  setStatus('headlines', 'ok', `${pl(D.items.length, 'headline')} from ${D.sources.filter(s => s.ok).length} of ${D.sources.length} news sites, collected ${ago(Date.parse(D.generated))}`);
+  setStatus('headlines', 'ok', `${behind ? 'Collector behind: ' : ''}${pl(D.items.length, 'headline')} from ${D.sources.filter(s => s.ok).length} of ${D.sources.length} news sites, collected ${ago(Date.parse(D.generated))}`);
   getCountries().then(() => scopeCam.set(1e9, 0, 0)).catch(() => {}); // country shapes decide the scope; the world list shows meanwhile
   updateNews(true);
 }
