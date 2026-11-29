@@ -347,6 +347,25 @@ body.pipwin{background:var(--panel-solid)}
   .pip-tabs small{display:none}
   [data-pip="size"]{display:none}
 }
+/* review pass: keyboard focus, reduced motion, touch sizes and the notch */
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+button.chip{font-size:inherit;line-height:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.livedot,.sdot.loading,.ibtn.busy{animation:none}}
+@media (pointer:coarse){
+  .search input,select{font-size:16px} /* below 16px iOS zooms the whole page on focus */
+  .x,.pip-b{min-width:40px;min-height:40px}
+  input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
+  #timebar .ibtn{height:40px!important;min-width:40px!important}
+}
+#top{top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px))}
+#timebar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+#panel{left:calc(12px + env(safe-area-inset-left,0px))}
+#popup{right:calc(12px + env(safe-area-inset-right,0px))}
+@media (max-width:760px){
+  #top{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+  #panel,#popup{left:calc(8px + env(safe-area-inset-left,0px));right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  #readout{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 <script>
 // Shows why the page did not start (three.js blocked, a script error) instead of an endless spinner
@@ -370,26 +389,26 @@ body.pipwin{background:var(--panel-solid)}
   <div class="brand glass"><div class="livedot" title="Live"></div><div><b>Live Weather Globe</b><small id="clock">—</small></div></div>
   <button class="tbadge glass" id="threatBtn" title="Global threat assessment (T)"><i></i><span><small>Global threat</small><b>Loading…</b></span></button>
   <button class="nbadge glass off" id="newsBtn" aria-controls="newsList" aria-expanded="false" title="Breaking news for the area in view (N)"><span class="nb-tag">News</span><span class="nb-where"></span><span class="nb-txt">Loading headlines…</span><span class="nb-age"></span></button>
-  <div class="search"><input id="q" placeholder="Search a city or place…" autocomplete="off"><div id="qres" class="glass"></div></div>
-  <button class="ibtn" id="btnRotate" title="Auto-rotate (R)">⟲</button>
-  <button class="ibtn" id="btnRefresh" title="Refresh all live data">↻</button>
+  <div class="search"><input id="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-label="Search a city or place" placeholder="Search a city or place…" autocomplete="off"><div id="qres" class="glass"></div></div>
+  <button class="ibtn" id="btnRotate" title="Auto-rotate (R)" aria-label="Auto-rotate">⟲</button>
+  <button class="ibtn" id="btnRefresh" title="Refresh all live data" aria-label="Refresh all live data">↻</button>
   <button class="ibtn on" id="btnPanel" title="Show/hide layers (L)">☰ Layers</button>
 </header>
 <aside id="panel" class="glass">
-  <div class="tabs"><button data-tab="layers" class="on">Layers</button><button data-tab="threats">Threats</button><button data-tab="events">Events</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button></div>
+  <div class="tabs" role="tablist" aria-label="Panel"><button role="tab" data-tab="layers" class="on" aria-selected="true">Layers</button><button role="tab" data-tab="threats" aria-selected="false">Threats</button><button role="tab" data-tab="events" aria-selected="false">Events</button><button role="tab" data-tab="filters" aria-selected="false">Filters</button><button role="tab" data-tab="sources" aria-selected="false">Sources</button></div>
   <div id="panelBody"></div>
 </aside>
 <section id="legend"></section>
 <div id="readout" class="glass"></div>
 <div id="timebar" class="glass">
-  <button class="ibtn" id="btnPlay" title="Animate day/night cycle" style="height:32px;min-width:32px">▶</button>
+  <button class="ibtn" id="btnPlay" title="Animate day/night cycle (Space)" aria-label="Play day/night cycle" aria-pressed="false" style="height:32px;min-width:32px">▶</button>
   <input type="range" id="tslider" min="-24" max="24" step="0.25" value="0" aria-label="Sun time offset">
   <div id="tlabel"><b>Live</b></div>
   <button class="ibtn" id="btnNow" style="height:32px">Now</button>
 </div>
 <div id="popup" class="glass" hidden></div>
 <div id="newsList" class="glass" hidden></div>
-<div id="toast" class="glass"></div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -404,6 +423,8 @@ const BORDERS_URL = CDN + 'world-atlas@2.0.2/countries-50m.json';
 const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/';
 const DEG = Math.PI / 180;
 const $ = s => document.querySelector(s);
+const PHONE_W = 760; // keep in step with the CSS @media (max-width:760px)
+const phone = () => innerWidth <= PHONE_W;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -430,6 +451,7 @@ const DEFAULTS = {
     newsCats: { disaster: true, intl: true, politics: true, crime: true, health: true, economy: false, science: false, culture: false, sports: false, other: false },
   },
   autorotate: false,
+  ui: { panel: true, tab: 'layers' },
 };
 
 /* =====================================================================
@@ -443,6 +465,7 @@ function deepMerge(a, b) {
   }
   return a;
 }
+const firstVisit = (() => { try { return !localStorage.getItem('wg-settings'); } catch { return false; } })(); // read before anything saves
 const S = (() => { let s = null; try { s = JSON.parse(localStorage.getItem('wg-settings') || 'null'); } catch {} return deepMerge(structuredClone(DEFAULTS), s || {}); })();
 let saveT; function saveSettings() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('wg-settings', JSON.stringify(S)); } catch {} }, 300); }
 
@@ -2763,11 +2786,13 @@ function renderNewsList() {
 function toggleNews(open = newsList.hidden) {
   if (open && !S.layers.headlines) return;
   newsList.hidden = !open; newsBtn.setAttribute('aria-expanded', String(open));
-  if (open) { if (innerWidth < 760) { popup.hidden = true; sheetAway(); if (!pip.hidden) minPip(true); } renderNewsList(); }
+  if (open) { if (phone()) { popup.hidden = true; sheetAway(); if (!pip.hidden) minPip(true); } renderNewsList(); }
 }
 newsBtn.onclick = () => toggleNews();
 newsBtn.addEventListener('mouseenter', () => { tickHold = true; });
 newsBtn.addEventListener('mouseleave', () => { tickHold = false; });
+newsBtn.addEventListener('focus', () => { tickHold = true; }); // keyboard users get the same pause as the mouse
+newsBtn.addEventListener('blur', () => { tickHold = false; });
 newsList.addEventListener('click', e => {
   const t = e.target.closest('[data-nclose],[data-nscope]'); if (!t) return;
   if (t.hasAttribute('data-nclose')) { toggleNews(false); return; }
@@ -3146,12 +3171,15 @@ canvas.addEventListener('pointermove', e => {
   });
 });
 canvas.addEventListener('pointerleave', () => readout.style.opacity = 0);
-let down = null;
-canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, performance.now()]; });
+// a second finger makes it a pinch, never a tap; fingers get more slack than a mouse
+let down = null, multi = false;
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) { multi = true; return; } multi = false; down = [e.clientX, e.clientY, performance.now()]; });
 canvas.addEventListener('pointerup', e => {
-  if (!down) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = performance.now() - down[2]; down = null;
-  if (moved > 6 || dt > 600) return;
-  const it = pickPoint(e.clientX, e.clientY);
+  if (!e.isPrimary) return;
+  if (!down || multi) { down = null; return; }
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = performance.now() - down[2], touch = e.pointerType === 'touch'; down = null;
+  if (moved > (touch ? 12 : 6) || dt > 600) return;
+  const it = pickPoint(e.clientX, e.clientY, touch ? 12 : 0);
   if (it) { showFeature(it); return; }
   const place = cityLabelAt(e.clientX, e.clientY);
   if (place) { openPlaceNews(place); return; }
@@ -3213,7 +3241,7 @@ canvas.addEventListener('gesturestart', e => { e.preventDefault(); gScale = 1; }
 canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!touches.size) zoomBy(Math.pow(gScale / e.scale, 1.5), e.clientX, e.clientY); gScale = e.scale; });
 
 const popup = $('#popup');
-function openPopup(html) { popup.innerHTML = html; popup.hidden = false; if (innerWidth < 760) { toggleNews(false); if (!pip.hidden) minPip(true); } } // phones have room for one bottom sheet
+function openPopup(html) { popup.innerHTML = html; popup.hidden = false; if (phone()) { toggleNews(false); sheetAway(); if (!pip.hidden) minPip(true); } } // phones have room for one bottom sheet
 popup.addEventListener('click', e => {
   if (e.target.closest('[data-close]')) { popup.hidden = true; removeLabels('pin'); }
   if (e.target.closest('[data-media]')) openMedia(popup._ev);
@@ -3357,7 +3385,6 @@ try { const p = JSON.parse(localStorage.getItem('wg-tv') || '{}'); if (p && type
 try { const s = JSON.parse(localStorage.getItem('wg-pip') || 'null'); if (s) { M.pos = Array.isArray(s.pos) && s.pos.every(isFinite) ? s.pos : null; M.big = !!s.big; } } catch {}
 const savePip = () => { try { localStorage.setItem('wg-pip', JSON.stringify({ pos: M.pos, big: M.big })); } catch {} };
 let pipWin = null;
-const phone = () => innerWidth < 760;
 const evKey = e => e.kind + ':' + (e.id || e.url || e.link || e.title || e.name || e.text || '') + ':' + (e.lat ?? '') + ',' + (e.lon ?? '');
 
 function tvRegion(lat, lon) { // which news channels suit a spot: its region, with East and South-East Asia apart
@@ -3576,7 +3603,7 @@ function liveDefault() { // what the Live tab plays: your pick for this event, a
 }
 function renderLive() {
   const el = pane('live'), ev = M.ev;
-  if (ev.kind === 'space') { renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; }
+  if (ev.kind === 'space') { M.live = null; ptab('live').classList.remove('rec'); renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; } // no stream is playing, so a pop-out must not restart the last one
   const k = liveDefault();
   if (!k) { // a launch with no webcast to show here: its countdown
     el.innerHTML = launchPoster(!M.vids ? 'Looking for the webcast…' : M.vids.ext ? 'Its webcast plays on another site: the link is below' : 'No webcast listed yet. Live news channels are below');
@@ -3630,7 +3657,7 @@ function satView() {
 }
 function imgTry(img, urls, onFail) { // GIBS map servers sometimes answer with an error page, so try again, then the other satellite
   let i = 0;
-  img.onerror = () => { if (i < urls.length) img.src = urls[i++]; else { img.hidden = true; onFail?.(); } };
+  img.onerror = () => { if (!img.isConnected) return; if (i < urls.length) img.src = urls[i++]; else { img.hidden = true; onFail?.(); } }; // a replaced view stops retrying
   img.onload = () => { img.hidden = false; };
   img.src = urls[i++];
 }
@@ -3698,7 +3725,7 @@ function renderStage(el, list, kind) { // one photo at a time with its caption, 
   el.innerHTML = `<div class="ph ${kind}"><a href="${esc(p.href || p.src)}" target="_blank" rel="noopener noreferrer" title="Open the source"><img src="${esc(p.src)}" alt="${esc(p.cap)}" referrerpolicy="no-referrer"></a>
     <div class="cap">${esc(clip(p.cap, 150))}<small>${esc(clip(p.credit, 90))}</small></div>
     ${list.length > 1 ? `<button class="nav p" data-pn="-1" aria-label="Previous">‹</button><button class="nav n" data-pn="1" aria-label="Next">›</button><span class="ct">${i + 1} / ${list.length}</span>` : ''}</div>`;
-  el.querySelector('img').onerror = () => { if (kind !== 'photos') return; const j = M.photos.indexOf(p); if (j >= 0) M.photos.splice(j, 1); setCounts(); renderPhotos(); renderChips(); }; // a picture that won't load drops out
+  el.querySelector('img').onerror = function () { if (kind !== 'photos' || !this.isConnected) return; const j = M.photos?.indexOf(p) ?? -1; if (j < 0) return; M.photos.splice(j, 1); setCounts(); renderPhotos(); renderChips(); }; // a picture that won't load drops out
 }
 
 /* ---------- Headlines ---------- */
@@ -3733,20 +3760,24 @@ pq('.pip-h').addEventListener('pointerdown', e => {
   h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; pip.classList.remove('drag'); savePip(); };
 });
 pq('.pip-h').addEventListener('dblclick', e => { if (!e.target.closest('button') && !pipWin) { M.pos = null; savePip(); placePip(); } }); // double-click the title bar to put it back
+let popping = false;
 async function popOut() { // Document Picture-in-Picture: Chrome and Edge 116 or later, on a computer
   if (pipWin) { pipWin.close(); return; }
-  let w;
+  if (popping) return; // a double click must not open two windows
+  let w; popping = true;
   try { w = await window.documentPictureInPicture.requestWindow({ width: Math.round(pip.offsetWidth), height: Math.round(pip.offsetHeight) }); }
   catch (e) { toast(`This browser can't pop the window out (${e.message})`); return; }
+  finally { popping = false; }
+  minPip(false); // so the button doesn't say Restore once the window comes back
   for (const s of document.styleSheets) {
     try { const st = w.document.createElement('style'); st.textContent = [...s.cssRules].map(r => r.cssText).join('\n'); w.document.head.append(st); }
     catch { if (s.href) { const l = w.document.createElement('link'); l.rel = 'stylesheet'; l.href = s.href; w.document.head.append(l); } }
   }
   w.document.title = 'Event media · Live Weather Globe';
-  pipWin = w; w.document.body.classList.add('pipwin'); pip.classList.remove('min'); pip.classList.add('out'); w.document.body.append(pip);
+  pipWin = w; w.document.body.classList.add('pipwin'); pip.classList.add('out'); w.document.body.append(pip);
   pq('[data-pip="out"]').title = 'Put it back on the globe';
   if (M.live) playLive(M.live);
-  w.addEventListener('pagehide', pipBack, { once: true });
+  w.addEventListener('pagehide', () => { if (pipWin === w) pipBack(); }, { once: true });
   const chk = setInterval(() => { if (!pipWin || pipWin !== w) clearInterval(chk); else if (w.closed) pipBack(); }, 1000);
 }
 function pipBack() { // the pop-out window closed: the media window returns to the page
@@ -3861,26 +3892,35 @@ const LAYERS = [
     ['stars', 'Stars & sun', null, null, null],
   ] },
 ];
-let currentTab = 'layers';
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { currentTab = b.dataset.tab; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); renderPanel(); });
-function sw(key, checked) { return `<label class="sw"><input type="checkbox" data-layer="${key}" ${checked ? 'checked' : ''} aria-label="${key}"><span></span></label>`; }
+let currentTab = ['layers', 'threats', 'events', 'filters', 'sources'].includes(S.ui.tab) ? S.ui.tab : 'layers';
+// the panel's tab is remembered between visits
+function showPanelTab(tab) {
+  currentTab = tab; S.ui.tab = tab; saveSettings();
+  document.querySelectorAll('.tabs button').forEach(x => { x.classList.toggle('on', x.dataset.tab === tab); x.setAttribute('aria-selected', x.dataset.tab === tab); });
+  renderPanel();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showPanelTab(b.dataset.tab));
+if (currentTab !== 'layers') document.querySelectorAll('.tabs button').forEach(x => { x.classList.toggle('on', x.dataset.tab === currentTab); x.setAttribute('aria-selected', x.dataset.tab === currentTab); });
+function sw(key, checked, nm = key) { return `<label class="sw"><input type="checkbox" data-layer="${key}" ${checked ? 'checked' : ''} aria-label="${esc(nm)}"><span></span></label>`; }
 function slider(id, label, min, max, step, val, fmt = v => v) { return `<div class="ctl"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></div>`; }
 function renderPanel() {
   const body = $('#panelBody'); const st = body.scrollTop;
+  // the panel is rebuilt as HTML, so remember which control had keyboard focus and put it back afterwards
+  const a = document.activeElement, fk = a && body.contains(a) ? (a.id ? '#' + CSS.escape(a.id) : [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('') || null) : null;
   if (currentTab === 'layers') {
     let h = `<h4>Colour field</h4><div class="seg" id="fieldSeg">${[['none', 'None'], ...Object.entries(FIELDS).map(([k, f]) => [k, f.label.replace(' (model)', '').replace('Sea-level pressure', 'Pressure').replace('Storm energy (CAPE)', 'CAPE').replace('Relative humidity', 'Humidity')])].map(([k, l]) => `<button data-field="${k}" class="${S.field === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     if (S.field !== 'none') h += slider('op-field', 'Opacity', 0.1, 1, 0.05, S.opacity.field, v => Math.round(v * 100) + '%');
     for (const g of LAYERS) {
       h += `<h4>${g.title}</h4>`;
       for (const [key, nm, sb, op, src] of g.items) {
-        h += `<div class="item"><div class="nm">${nm}</div>${sw(key, S.layers[key])}${sb || src ? `<div class="sb">${src ? sdot(src) : ''}${sb || ''}</div>` : ''}`;
+        h += `<div class="item"><div class="nm">${nm}</div>${sw(key, S.layers[key], nm)}${sb || src ? `<div class="sb">${src ? sdot(src) : ''}${sb || ''}</div>` : ''}`;
         if (S.layers[key] && op) h += slider('op-' + op, 'Opacity', 0.1, 1, 0.05, S.opacity[op], v => Math.round(v * 100) + '%');
         if (S.layers[key] && key === 'radar') h += `<div class="ctl"><button class="mini" id="radarAnim">${radar.anim ? '■ Stop loop' : '▶ Play last 2 hours'}</button></div>`;
         h += `</div>`;
       }
     }
     h += `<h4>Units</h4><div class="seg"><button data-units="metric" class="${S.units === 'metric' ? 'on' : ''}">Metric</button><button data-units="imperial" class="${S.units === 'imperial' ? 'on' : ''}">Imperial</button></div>
-    <p class="note" style="margin-top:14px">Drag to rotate, scroll to zoom, double-click to dive in, click anywhere for a local forecast. Keys: <kbd>R</kbd> rotate, <kbd>L</kbd> panel, <kbd>Space</kbd> day cycle.</p>`;
+    <p class="note" style="margin-top:14px">Drag to rotate, scroll to zoom, double-click to dive in, click anywhere for a local forecast. Keys: <kbd>R</kbd> rotate, <kbd>L</kbd> panel, <kbd>T</kbd> threats, <kbd>N</kbd> news, <kbd>M</kbd> media, <kbd>Space</kbd> day cycle. <button class="mini" id="showHelp">All shortcuts (?)</button></p>`;
     body.innerHTML = h;
   } else if (currentTab === 'filters') {
     const F = S.filters;
@@ -3898,7 +3938,7 @@ function renderPanel() {
       <h4>Tropical cyclones</h4>
       <div class="ctl"><label>Minimum</label><select id="f-stormmin">${CAT.map(c => `<option value="${c[0]}" ${F.stormMin == c[0] ? 'selected' : ''}>${c[1]}${c[0] ? ' (' + c[0] + '+ kt)' : ' and up'}</option>`).join('')}</select></div>
       <h4>Severe weather alerts</h4>
-      <div class="chips" id="alertChips">${Object.entries(ALERT_CATS).map(([k, [l, c]]) => `<span class="chip ${F.alertTypes[k] ? '' : 'off'}" data-acat="${k}"><i style="background:${c}"></i>${l} <small>${alerts.filter(a => a.cat === k).length}</small></span>`).join('')}</div>
+      <div class="chips" id="alertChips">${Object.entries(ALERT_CATS).map(([k, [l, c]]) => `<button type="button" class="chip ${F.alertTypes[k] ? '' : 'off'}" data-acat="${k}" aria-pressed="${!!F.alertTypes[k]}"><i style="background:${c}"></i>${l} <small>${alerts.filter(a => a.cat === k).length}</small></button>`).join('')}</div>
       <h4>Earthquakes</h4>
       ${slider('f-qmin', 'Min mag.', 2.5, 7, 0.1, F.quakeMin, v => 'M' + (+v).toFixed(1))}
       <div class="ctl"><label>Period</label><div class="seg"><button data-qper="day" class="${F.quakePeriod === 'day' ? 'on' : ''}">24 hours</button><button data-qper="week" class="${F.quakePeriod === 'week' ? 'on' : ''}">7 days</button></div></div>
@@ -3906,7 +3946,7 @@ function renderPanel() {
       <div class="seg">${[['Green', 'All levels'], ['Orange', 'Orange and red'], ['Red', 'Red only']].map(([k, l]) => `<button data-gdmin="${k}" class="${F.gdacsMin === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <h4>World events</h4>
       <div class="ctl"><label>Show</label><div class="seg">${[[1, 'Today'], [2, '2 days'], [3, '3 days']].map(([k, l]) => `<button data-edays="${k}" class="${F.eventDays === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="chips" id="newsChips" style="margin-top:8px">${Object.entries(NEWS).filter(([k]) => k !== 'conflict').map(([k, [l, c]]) => `<span class="chip ${F.newsCats[k] ? '' : 'off'}" data-ncat="${k}"><i style="background:${c}"></i>${l} <small>${wikiEvents.filter(e => e.cat === k && e.day < F.eventDays).length}</small></span>`).join('')}</div>
+      <div class="chips" id="newsChips" style="margin-top:8px">${Object.entries(NEWS).filter(([k]) => k !== 'conflict').map(([k, [l, c]]) => `<button type="button" class="chip ${F.newsCats[k] ? '' : 'off'}" data-ncat="${k}" aria-pressed="${!!F.newsCats[k]}"><i style="background:${c}"></i>${l} <small>${wikiEvents.filter(e => e.cat === k && e.day < F.eventDays).length}</small></button>`).join('')}</div>
       <p class="note">These categories set what the World news events layer shows. Conflict and attacks have their own layer.</p>
       <div style="margin-top:16px"><button class="mini" id="resetAll">Reset all settings</button></div>`;
   } else if (currentTab === 'threats') {
@@ -3920,8 +3960,8 @@ function renderPanel() {
     body.innerHTML = `<h4>Lightning</h4><div class="note">${L.connected ? `<b style="color:var(--accent2)">${lmin}</b> strikes in the last minute worldwide · ${Math.min(L.count, LMAX).toLocaleString()} received this session` : status.lightning?.msg || 'Not connected'}</div>
       ${hot.length ? `<div class="list">${hot.map(h => `<button data-fly="${h.lat},${h.lon}"><span>Hotspot ${h.lat.toFixed(0)}°, ${h.lon.toFixed(0)}°</span><small>${h.n} strikes / 15 min</small></button>`).join('')}</div>` : ''}
       ${grid ? `<div class="note" style="margin-top:6px">${grid.cells || 0} model grid points report thunderstorms right now.</div>` : ''}
-      <h4>Tropical cyclones</h4>${st2.length ? `<div class="list">${st2.map((s, i) => `<button data-storm="${storms.indexOf(s)}"><span>${esc(s.title)}</span><small style="color:${catOf(s.kts)[2]}">${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}</small></button>`).join('')}</div>` : `<div class="note">${status.storms?.state === 'ok' ? 'No active tropical systems.' : status.storms?.msg || 'Loading…'}</div>`}
-      <h4>US alerts</h4>${al.length ? `<div class="chips">${al.map(([l, c, n]) => `<span class="chip"><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>` : `<div class="note">${status.alerts?.msg || 'Loading…'}</div>`}
+      <h4>Tropical cyclones</h4>${st2.length ? `<div class="list">${st2.map((s, i) => `<button data-storm="${storms.indexOf(s)}"><span>${esc(s.title)}</span><small style="color:${catOf(s.kts)[2]}">${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}</small></button>`).join('')}</div>` : `<div class="note">${!S.layers.storms ? 'Turn on the tropical cyclones layer to load them.' : status.storms?.state === 'ok' ? 'No active tropical systems.' : esc(status.storms?.msg || 'Loading…')}</div>`}
+      <h4>US alerts</h4>${al.length ? `<div class="chips">${al.map(([l, c, n]) => `<span class="chip"><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>` : `<div class="note">${!S.layers.alerts ? 'Turn on the US severe alerts layer to load them.' : esc(status.alerts?.msg || 'Loading…')}</div>`}
       <h4>Significant earthquakes</h4>${big.length ? `<div class="list">${big.map(q => `<button data-fly="${q.lat},${q.lon}"><span>M${q.mag.toFixed(1)} ${esc(q.place || '')}</span><small>${ago(q.t)}</small></button>`).join('')}</div>` : '<div class="note">None M5+ in the selected period (turn on the Earthquakes layer to load).</div>'}
       <h4>Upcoming rocket launches</h4>${launches.length ? `<div class="list">${launches.slice(0, 6).map((l, i) => `<button data-launch="${i}"><span>${esc(l.name)}</span><small>${countdown(l.net)}</small></button>`).join('')}</div>` : `<div class="note">${S.layers.launches ? esc(status.launches?.msg || 'Loading…') : 'Turn on the Rocket launches layer to load them.'}</div>`}
       <h4>Jump to</h4><div class="seg">${[['N. America', 40, -100], ['S. America', -15, -60], ['Europe', 50, 12], ['Africa', 5, 20], ['Asia', 30, 100], ['Oceania', -25, 140], ['Arctic', 80, 0], ['Antarctica', -80, 0]].map(([n, a, o]) => `<button data-fly="${a},${o},2.6">${n}</button>`).join('')}</div>`;
@@ -3930,6 +3970,7 @@ function renderPanel() {
       <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>`;
   }
   body.scrollTop = st; renderStatus2();
+  if (fk) body.querySelector(fk)?.focus({ preventScroll: true });
 }
 function renderStatus2() { document.querySelectorAll('[data-sdot]').forEach(el => { el.className = 'sdot ' + (status[el.dataset.sdot]?.state || ''); el.title = status[el.dataset.sdot]?.msg || ''; }); }
 function lightningHotspots() {
@@ -3968,12 +4009,13 @@ panelBody.addEventListener('input', e => {
   saveSettings();
 });
 // on phones the panel covers the middle of the globe, so get it out of the way after a jump
-function sheetAway() { if (innerWidth < 760) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } }
+function sheetAway() { if (phone()) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } }
 panelBody.addEventListener('click', e => {
   const t = e.target.closest('button,[data-acat],[data-ncat]'); if (!t) return;
   if (t.dataset.field) { S.field = t.dataset.field; saveSettings(); buildField(); renderPanel(); updateLegend(); }
   if (t.dataset.units) { S.units = t.dataset.units; saveSettings(); renderPanel(); updateLegend(); if (!popup.hidden && openWeather.last && popup.querySelector('.pp-now')) openWeather(...openWeather.last); } // redraw an open forecast in the new units
   if (t.id === 'radarAnim') toggleRadarAnim();
+  if (t.id === 'showHelp') openPopup(helpHtml());
   if (t.dataset.acat) { const k = t.dataset.acat; S.filters.alertTypes[k] = !S.filters.alertTypes[k]; saveSettings(); drawAlerts(); renderPanel(); }
   if (t.dataset.qper) { S.filters.quakePeriod = t.dataset.qper; saveSettings(); renderPanel(); safe(loadQuakes, 'quakes'); }
   if (t.dataset.fly) { const [a, o, d] = t.dataset.fly.split(',').map(Number); flyTo(a, o, d || 1.9); }
@@ -4029,7 +4071,7 @@ function applyVisibility() {
   if (borders) borders.visible = Ly.borders; graticule.visible = Ly.graticule;
   atmo.visible = Ly.atmosphere; stars.visible = Ly.stars; sunSprite.visible = Ly.stars;
   earthMat.uniforms.nightLights.value = Ly.nightLights ? 1 : 0; earthMat.uniforms.showTerm.value = Ly.terminator ? 1 : 0;
-  controls.autoRotate = S.autorotate; $('#btnRotate').classList.toggle('on', S.autorotate);
+  controls.autoRotate = S.autorotate; $('#btnRotate').classList.toggle('on', S.autorotate); $('#btnRotate').setAttribute('aria-pressed', S.autorotate);
   newsBtn.hidden = !Ly.headlines; if (!Ly.headlines) toggleNews(false);
   cityLabelsDirty = true;
 }
@@ -4079,7 +4121,12 @@ function updateLegend() {
 /* =====================================================================
    Top bar & time controls
    ===================================================================== */
-$('#btnPanel').onclick = () => { const p = $('#panel'); p.classList.toggle('hidden'); $('#btnPanel').classList.toggle('on', !p.classList.contains('hidden')); if (!p.classList.contains('hidden') && innerWidth < 760) toggleNews(false); }; // phones have room for one sheet
+$('#btnPanel').onclick = () => {
+  const p = $('#panel'), open = p.classList.toggle('hidden') === false; $('#btnPanel').classList.toggle('on', open); $('#btnPanel').setAttribute('aria-expanded', open);
+  if (open && phone()) toggleNews(false); // phones have room for one sheet
+  if (!phone()) { S.ui.panel = open; saveSettings(); }
+  if (!pip.hidden) placePip(); // the docked media window sits beside the panel
+};
 $('#btnRotate').onclick = () => { S.autorotate = !S.autorotate; saveSettings(); applyVisibility(); };
 $('#btnRefresh').onclick = async () => {
   const b = $('#btnRefresh'); if (b.disabled) return;
@@ -4088,13 +4135,23 @@ $('#btnRefresh').onclick = async () => {
   const bad = Object.keys(status).filter(k => status[k].state === 'error').length;
   toast(bad ? `Updated · ${pl(bad, 'source')} failed (see the Sources tab)` : 'Live data updated');
 };
-$('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); currentTab = 'threats'; document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'threats')); renderPanel(); };
+$('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); showPanelTab('threats'); };
 const tslider = $('#tslider');
 tslider.oninput = () => { sunOffsetH = +tslider.value; };
 $('#btnNow').onclick = () => { sunOffsetH = 0; tslider.value = 0; playing = false; $('#btnPlay').textContent = '▶'; };
-$('#btnPlay').onclick = () => { playing = !playing; $('#btnPlay').textContent = playing ? '❚❚' : '▶'; };
+$('#btnPlay').onclick = () => { playing = !playing; const b = $('#btnPlay'); b.textContent = playing ? '❚❚' : '▶'; b.setAttribute('aria-pressed', playing); b.setAttribute('aria-label', playing ? 'Pause day/night cycle' : 'Play day/night cycle'); };
+function helpHtml() {
+  const row = (k, d) => `<div><small>${k}</small><span>${d}</span></div>`;
+  return `<div class="pp-h"><div><h3>Keyboard and mouse</h3><small>Press ? any time</small></div><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="pp-grid" style="margin-top:12px">${[['Drag', 'Spin the globe'], ['Scroll or pinch', 'Zoom (at the pointer)'], ['Double-click', 'Dive in'], ['Click', 'Forecast, or the event under the pointer'],
+    ['<kbd>R</kbd>', 'Auto-rotate'], ['<kbd>L</kbd>', 'Layers panel'], ['<kbd>T</kbd>', 'Threat assessment'], ['<kbd>N</kbd>', 'News list'], ['<kbd>M</kbd>', 'Event media window'],
+    ['<kbd>+</kbd> <kbd>−</kbd>', 'Zoom in and out'], ['<kbd>Space</kbd>', 'Play the day/night cycle'], ['<kbd>Esc</kbd>', 'Close the popup and news list']].map(([k, d]) => row(k, d)).join('')}</div>`;
+}
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts such as Ctrl + and Ctrl R alone
+  // text fields keep their keys (sliders and switches don't, so shortcuts still work after using one); leave browser shortcuts such as Ctrl + and Ctrl R alone
+  const tg = e.target;
+  if (tg.matches?.('input:not([type=range]):not([type=checkbox]), select, textarea, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { openPopup(helpHtml()); return; }
   if (e.key === 'r' || e.key === 'R') $('#btnRotate').click();
   if (e.key === 'l' || e.key === 'L') $('#btnPanel').click();
   if (e.key === 't' || e.key === 'T') $('#threatBtn').click();
@@ -4102,7 +4159,7 @@ addEventListener('keydown', e => {
   if (e.key === 'm' || e.key === 'M') toggleMedia();
   if (e.key === '+' || e.key === '=') zoomBy(1 / 1.6);
   if (e.key === '-' || e.key === '_') zoomBy(1.6);
-  if (e.key === ' ') { e.preventDefault(); $('#btnPlay').click(); }
+  if (e.key === ' ' && !tg.closest?.('button,a,input,[tabindex],[role]')) { e.preventDefault(); $('#btnPlay').click(); } // Space still presses a focused button
   if (e.key === 'Escape') { popup.hidden = true; removeLabels('pin'); toggleNews(false); }
 });
 addEventListener('resize', () => {
@@ -4110,7 +4167,7 @@ addEventListener('resize', () => {
   if (pr !== renderer.getPixelRatio()) { renderer.setPixelRatio(pr); lMat.uniforms.px.value = pr; for (const p of Object.values(pts)) p.material.uniforms.px.value = pr; }
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
 });
-if (innerWidth < 760) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); }
+if (phone() || !S.ui.panel) { $('#panel').classList.add('hidden'); $('#btnPanel').classList.remove('on'); } // phones start with it closed; desktops as left
 
 const subsolarLbl = (() => { const el = document.createElement('div'); el.className = 'subsolar'; el.title = 'Subsolar point (sun directly overhead)'; return addLabel(el, 0, 0, 'sun', 1.004); })();
 
@@ -4187,6 +4244,7 @@ function frame(now) {
   try { await loadEarth(); }
   catch (e) { setStatus('textures', 'error', e.message); toast('Could not load Earth imagery (' + e.message + '). Check your connection and reload.', 12000); }
   $('#loader').classList.add('done');
+  if (firstVisit) setTimeout(() => toast('Drag to spin · click anywhere for a forecast · press ? for shortcuts', 8000), 900);
   if (S.layers.satbase) applyBase();
   if (S.layers.borders) ensure('borders');
   refreshAll(false);
