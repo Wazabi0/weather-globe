@@ -413,7 +413,7 @@ const R = { // shell radii (Earth = 1)
 };
 
 const DEFAULTS = {
-  units: 'metric',
+  units: /-(US|LR|MM)\b/i.test(navigator.languages?.[0] || navigator.language || '') ? 'imperial' : 'metric', // a saved choice still wins
   layers: {
     clouds: true, radar: true, imerg: false, wind: true, isobars: false, lightning: true, stormcells: true,
     storms: true, alerts: true, aurora: true, sst: false, quakes: false, fires: false, volcanoes: false,
@@ -503,6 +503,8 @@ const U = {
   wind: ms => S.units === 'metric' ? `${Math.round(ms * 3.6)} km/h` : `${Math.round(ms * 2.237)} mph`,
   pres: h => S.units === 'metric' ? `${Math.round(h)} hPa` : `${(h * 0.02953).toFixed(2)} inHg`,
   mm: v => S.units === 'metric' ? `${v.toFixed(1)} mm` : `${(v / 25.4).toFixed(2)} in`,
+  km: k => S.units === 'metric' ? `${Math.round(k)} km` : `${Math.round(k * 0.6214)} mi`,
+  vis: m => S.units === 'metric' ? (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`) : (m / 1609.34 < 10 ? `${(m / 1609.34).toFixed(1)} mi` : `${Math.round(m / 1609.34)} mi`),
 };
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const compass = d => COMPASS[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
@@ -1471,13 +1473,13 @@ async function loadStorms() {
       const js = await fetchJSON('https://www.gdacs.org/gdacsapi/api/events/geteventlist/EVENTS4APP');
       list = (js.features || []).filter(f => f.properties?.eventtype === 'TC' && f.geometry?.type === 'Point' && String(f.properties?.iscurrent) !== 'false').map(f => {
         const p = f.properties; const kts = p.severitydata?.severity ? p.severitydata.severity / 1.852 : null;
-        return { name: p.eventname || p.name, title: p.name || p.eventname, lon: +f.geometry.coordinates[0], lat: +f.geometry.coordinates[1], kts, t: new Date(p.todate || p.fromdate), track: [], link: safeUrl(p.url?.report) };
+        return { name: p.eventname || p.name, title: p.name || p.eventname, lon: +f.geometry.coordinates[0], lat: +f.geometry.coordinates[1], kts, t: utcDate(p.todate || p.fromdate) || new Date(), track: [], link: safeUrl(p.url?.report) };
       });
       src += (src ? ' → ' : '') + 'GDACS';
     } catch (e) { if (!list.length && src.includes('failed')) { setStatus('storms', 'error', src + '; GDACS failed (' + e.message + ')'); return; } }
   }
-  storms = list; drawStorms();
-  setStatus('storms', 'ok', `${list.length} active system${list.length === 1 ? '' : 's'} (${src})`);
+  storms = list.filter(s => !(Date.now() - s.t > 3 * DAY)); drawStorms(); // EONET keeps dissipated storms open for days
+  setStatus('storms', 'ok', `${storms.length} active system${storms.length === 1 ? '' : 's'} (${src})`);
 }
 function drawStorms() {
   removeLabels('storms'); disposeObj(stormLines); stormLines = null;
@@ -1520,6 +1522,7 @@ const ALERT_CATS = {
 function alertCat(ev) {
   const e = ev.toLowerCase();
   if (e.includes('tornado')) return 'tornado';
+  if (e.includes('hurricane force wind')) return 'other'; // marine warnings for ordinary deep lows, not tropical
   if (e.includes('thunderstorm')) return 'tstorm';
   if (e.includes('flood')) return 'flood';
   if (/hurricane|tropical|storm surge|typhoon/.test(e)) return 'tropical';
@@ -1689,7 +1692,8 @@ function buildCountries(topo) {
   const ring = ids => { const out = []; for (const i of ids) { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; for (let k = out.length ? 1 : 0; k < a.length; k++) out.push(a[k]); } return out; };
   const list = [];
   for (const g of topo.objects.countries.geometries) {
-    const polys = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []).map(p => p.map(ring)).filter(p => p[0]?.length > 2);
+    // rings are unwrapped so Russia and Fiji, which cross 180°, don't flip the hit test for a whole band of latitudes
+    const polys = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []).map(p => p.map(ring).map(unwrapRing)).filter(p => p[0]?.length > 2);
     if (!polys.length) continue;
     let best = null, bestA = 0; const b = [180, 90, -180, -90];
     for (const p of polys) {
@@ -1705,8 +1709,11 @@ function buildCountries(topo) {
 }
 function countryAt(C, lat, lon) {
   for (const c of C.list) {
-    const b = c.bbox; if (lat < b[1] || lat > b[3] || lon < b[0] || lon > b[2]) continue;
-    for (const p of c.polys) if (pointInRing(lat, lon, p[0]) && !p.slice(1).some(h => pointInRing(lat, lon, h))) return c;
+    const b = c.bbox; if (lat < b[1] || lat > b[3]) continue;
+    for (const lo of [lon, lon - 360, lon + 360]) {
+      if (lo < b[0] || lo > b[2]) continue;
+      for (const p of c.polys) if (pointInRing(lat, lo, p[0]) && !p.slice(1).some(h => pointInRing(lat, lo, h))) return c;
+    }
   }
   return null;
 }
@@ -1936,7 +1943,7 @@ async function loadWho() {
 function whoGroups() { // one entry per disease, latest report first, places merged
   const g = new Map();
   for (const d of [...whoData].sort((a, b) => b.t - a.t)) {
-    const key = norm(d.disease).split(' ').slice(0, 3).join(' ');
+    const key = norm(d.disease).split(' ').slice(0, 4).join(' '); // 4 words keep influenza A(H5N1) and A(H9N2) apart
     const x = g.get(key);
     if (!x) { g.set(key, { ...d, kind: 'who', places: [...d.places], n: 1 }); continue; }
     x.n++; x.hc = x.hc || d.hc;
@@ -2107,14 +2114,27 @@ function scheduleThreat() { clearTimeout(threatTimer); threatTimer = setTimeout(
 const quakeSev = q => clamp(15 + (q.mag - 5) * 12 + ({ yellow: 20, orange: 40, red: 60 }[q.alert] || 0), 5, 98);
 const gdSev = e => (({ Red: 85, Orange: 60, Green: 18 })[e.level] + (e.type === 'EQ' && e.level === 'Green' && parseFloat((/(\d+(?:\.\d+)?)\s*M/.exec(e.sevText) || [])[1]) >= 6 ? 15 : 0)) * (e.current ? 1 : 0.7);
 const STORM_SEV = { TD: 15, TS: 25, 'Cat 1': 40, 'Cat 2': 50, 'Cat 3': 65, 'Cat 4': 80, 'Cat 5': 90 };
+// layers that are switched off stop reloading, so drop alerts that have expired and storms with no fix for 3 days
+const liveAlerts = () => alerts.filter(a => !a.expires || a.expires > Date.now());
+const liveStorms = () => storms.filter(s => !(Date.now() - s.t > 3 * DAY));
+const TC_WORDS = /\b(?:super|severe|post|sub|extra|tropical|subtropical|potential|remnants?|of|cyclone|cyclonic|storm|typhoon|hurricane|depression)\b|\b\d+\b/g;
+const tcKey = s => norm(s || '').replace(TC_WORDS, ' ').trim().split(/\s+/)[0] || '';
+const sameStorm = (s, e) => (tcKey(e.eventname) && tcKey(e.eventname) === tcKey(s.name)) || (e.lat != null && gcDist(s.lat, s.lon, e.lat, e.lon) < 600);
 function eventPool() {
   const pool = [], now = Date.now();
   const push = (ref, kind, sev, t, title, meta, lat, lon) => pool.push({ ref, kind, sev: clamp(sev, 0, 100), t, title, meta, lat, lon });
   for (const e of gdacsData) if (e.current || now - e.end < 3 * DAY) push(e, 'gdacs', gdSev(e), e.current ? new Date() : e.end, e.title, `GDACS ${e.level.toLowerCase()} alert · ${shortPlace(e.country)}${e.current ? '' : ' · ended'}`, e.lat, e.lon);
-  for (const q of sigQuakes) if (!pool.some(p => p.kind === 'gdacs' && p.ref.type === 'EQ' && gcDist(p.lat, p.lon, q.lat, q.lon) < 150 && Math.abs(p.ref.start - q.t) < 3 * 3600e3 && p.sev >= quakeSev(q)))
-    push(q, 'quake', quakeSev(q), q.t, `M${q.mag.toFixed(1)} earthquake${q.place ? ', ' + q.place : ''}`, `USGS · ${ago(q.t)}${q.alert ? ' · PAGER ' + q.alert : ''}`, q.lat, q.lon);
-  for (const s of storms) push(s, 'storm', STORM_SEV[catOf(s.kts)[1]] || 15, s.t, s.title, `Tropical cyclone · ${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}`, s.lat, s.lon);
-  for (const a of alerts) if (/tornado warning/i.test(a.event) || a.severity === 'Extreme') {
+  for (const q of sigQuakes) { // one quake seen by both GDACS and USGS: keep the copy that rates it higher
+    const qs = quakeSev(q), i = pool.findIndex(p => p.kind === 'gdacs' && p.ref.type === 'EQ' && gcDist(p.lat, p.lon, q.lat, q.lon) < 150 && Math.abs(p.ref.start - q.t) < 3 * 3600e3);
+    if (i >= 0 && pool[i].sev >= qs) continue;
+    const gd = i >= 0 ? pool.splice(i, 1)[0] : null;
+    push(q, 'quake', qs, q.t, `M${q.mag.toFixed(1)} earthquake${q.place ? ', ' + q.place : ''}`, `USGS · ${ago(q.t)}${q.alert ? ' · PAGER ' + q.alert : ''}${gd ? ' · GDACS ' + gd.ref.level.toLowerCase() : ''}`, q.lat, q.lon);
+  }
+  for (const s of liveStorms()) { // a cyclone GDACS also lists appears once, at the higher of the two ratings
+    const i = pool.findIndex(p => p.kind === 'gdacs' && p.ref.type === 'TC' && sameStorm(s, p.ref)), gd = i >= 0 ? pool.splice(i, 1)[0] : null;
+    push(s, 'storm', Math.max(STORM_SEV[catOf(s.kts)[1]] || 15, gd?.sev || 0), s.t, s.title, `Tropical cyclone · ${catOf(s.kts)[1]}${s.kts ? ' · ' + Math.round(s.kts) + ' kt' : ''}${gd ? ' · GDACS ' + gd.ref.level.toLowerCase() : ''}`, s.lat, s.lon);
+  }
+  for (const a of liveAlerts()) if (/tornado warning/i.test(a.event) || a.severity === 'Extreme') {
     const ring = a.polys[0]?.[0] || []; if (!ring.length) continue;
     const lat = ring.reduce((s, p) => s + p[1], 0) / ring.length, lon = ring.reduce((s, p) => s + p[0], 0) / ring.length;
     push({ ...a, kind: 'nws', lat, lon }, 'nws', /tornado/i.test(a.event) ? 48 : 45, new Date(), a.event, `US National Weather Service · ${clip(a.area, 60)}`, lat, lon);
@@ -2129,7 +2149,10 @@ function eventPool() {
 function computeThreat() {
   const now = Date.now(), dom = [], ok = (...ks) => ks.some(k => status[k]?.state === 'ok' || (status[k]?.okAt && now - status[k].okAt < 3600e3));
   { // conflict & security
-    const c2 = wikiEvents.filter(e => e.cat === 'conflict' && e.day <= 1), n = c2.length, k = c2.reduce((a, e) => a + e.killed, 0);
+    // tolls are often cumulative and repeated under one topic, so take the largest per topic before adding up
+    const c2 = wikiEvents.filter(e => e.cat === 'conflict' && e.day <= 1), n = c2.length, byTopic = new Map();
+    for (const e of c2) { const key = e.chain[0]?.label || e.id; byTopic.set(key, Math.max(byTopic.get(key) || 0, e.killed || 0)); }
+    const k = [...byTopic.values()].reduce((a, v) => a + v, 0);
     const cnt = c => travel.filter(t => t.code === c).length, nAll = cnt('all'), nEss = cnt('essential'), nP = cnt('allParts'), nEP = cnt('essentialParts');
     const bits = [];
     if (ok('wiki')) bits.push(`${pl(n, 'conflict or attack report')} in the last 2 days${k ? `, mentioning at least ${k.toLocaleString()} deaths` : ''}`);
@@ -2146,15 +2169,15 @@ function computeThreat() {
     s += Math.min(12, green);
     for (const q of sigQuakes) { const w = Math.max(0.3, 1 - (now - q.t) / (7 * DAY)); s += w * (2 + ({ yellow: 4, orange: 10, red: 20 }[q.alert] || 0)); mx = Math.max(mx, q.mag); }
     const bits = [];
-    if (ok('gdacs')) bits.push(`${cnt.Red || cnt.Orange ? `${cnt.Red} red and ${cnt.Orange} orange disaster alerts active` : 'No red or orange disaster alerts active'}${ended ? ` (${ended} more ended in the last 3 days)` : ''}, ${pl(cnt.Green, 'lower-impact event')} tracked`);
+    if (ok('gdacs')) bits.push(`${cnt.Red || cnt.Orange ? `${cnt.Red} red and ${cnt.Orange} orange disaster alerts active (cyclones are under Storms)` : 'No red or orange disaster alerts active apart from cyclones'}${ended ? ` (${ended} more ended in the last 3 days)` : ''}, ${pl(cnt.Green, 'lower-impact event')} tracked`);
     if (ok('sigquakes')) bits.push(sigQuakes.length ? `${pl(sigQuakes.length, 'significant earthquake')} this week, ${sigQuakes.length > 1 ? 'largest ' : ''}M${mx.toFixed(1)}` : 'no significant earthquakes this week');
     dom.push({ key: 'natural', name: 'Natural hazards', have: ok('gdacs', 'sigquakes'), text: bits.join('. '), score: clamp(s, 0, 100) });
   }
   { // storms & severe weather
-    let s = 0; const names = [], strongest = [];
-    for (const st of storms) { const c = catOf(st.kts); s += { TD: 3, TS: 6, 'Cat 1': 12, 'Cat 2': 18, 'Cat 3': 28, 'Cat 4': 38, 'Cat 5': 48 }[c[1]] || 3; names.push(norm(st.name).split(' ')[0]); strongest.push([st.kts || 0, `${st.name} (${c[1]})`]); }
-    for (const e of gdacsData) if (e.type === 'TC' && e.current && !names.includes(norm(e.eventname.split('-')[0]))) { s += { Green: 6, Orange: 20, Red: 40 }[e.level]; names.push(norm(e.eventname)); strongest.push([0, `${e.eventname || e.title} (GDACS ${e.level.toLowerCase()})`]); }
-    const tor = alerts.filter(a => /tornado warning/i.test(a.event)).length, ext = alerts.filter(a => a.severity === 'Extreme').length, sev = alerts.filter(a => a.severity === 'Severe').length;
+    let s = 0; const names = [], strongest = [], ls = liveStorms(), la = liveAlerts();
+    for (const st of ls) { const c = catOf(st.kts); s += { TD: 3, TS: 6, 'Cat 1': 12, 'Cat 2': 18, 'Cat 3': 28, 'Cat 4': 38, 'Cat 5': 48 }[c[1]] || 3; names.push(st.name); strongest.push([st.kts || 0, `${st.name} (${c[1]})`]); }
+    for (const e of gdacsData) if (e.type === 'TC' && e.current && !ls.some(st => sameStorm(st, e))) { s += { Green: 6, Orange: 20, Red: 40 }[e.level]; names.push(e.eventname); strongest.push([{ Green: 34, Orange: 64, Red: 96 }[e.level] || 0, `${e.eventname || e.title} (GDACS ${e.level.toLowerCase()})`]); }
+    const tor = la.filter(a => /tornado warning/i.test(a.event)).length, ext = la.filter(a => a.severity === 'Extreme').length, sev = la.filter(a => a.severity === 'Severe').length;
     s += Math.min(25, ext * 5) + Math.min(18, tor * 3) + Math.min(12, sev * 0.25);
     const bits = [];
     strongest.sort((a, b) => b[0] - a[0]);
@@ -2230,7 +2253,7 @@ function threatNearHTML(lat, lon) {
   if (ct && S.layers.outbreaks) for (const p of whoPts) if (p.cid === ct.id) near.push([p, 0, p.sev]);
   near.sort((a, b) => b[2] - a[2] || a[1] - b[1]);
   lastNear = near.slice(0, 5).map(n => n[0]);
-  if (lastNear.length) h += `<div class="pp-sec"><h5>Events nearby</h5><div class="list">${near.slice(0, 5).map((n, i) => `<button data-near="${i}"><span>${esc(evTitle(n[0]))}</span><small>${n[1] ? Math.round(n[1]) + ' km' : 'this country'}</small></button>`).join('')}</div></div>`;
+  if (lastNear.length) h += `<div class="pp-sec"><h5>Events nearby</h5><div class="list">${near.slice(0, 5).map((n, i) => `<button data-near="${i}"><span>${esc(evTitle(n[0]))}</span><small>${n[1] ? U.km(n[1]) : 'this country'}</small></button>`).join('')}</div></div>`;
   return h;
 }
 function showThreatFeature(it) {
@@ -3089,14 +3112,17 @@ function hitGlobe(cx, cy) { // unit vector to the globe point under a screen pos
   return o.clone().addScaledVector(d, t).normalize();
 }
 function pickGlobe(cx, cy) { const h = hitGlobe(cx, cy); return h && v2ll(h); }
-function pickPoint(cx, cy) {
-  let best = null, bd = 14 * 14; _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length();
+// the hit radius follows the drawn size (the shader scales points by zoom), so big quake circles are clickable all over;
+// pad is extra slack for fingers
+function pickPoint(cx, cy, pad = 0) {
+  let best = null, bs = 1; _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length();
   for (const k of Object.keys(pts)) {
     if (!S.layers[k]) continue;
     for (const it of pts[k].items) {
       const v = ll2v(it.lat, it.lon, R.points); if (v.clone().normalize().dot(_c) < horizon) continue;
-      v.project(camera); const dx = (v.x + 1) / 2 * innerWidth - cx, dy = (1 - v.y) / 2 * innerHeight - cy, dd = dx * dx + dy * dy;
-      if (dd < bd) { bd = dd; best = it; }
+      const depth = camera.position.distanceTo(v), rad = Math.max(14, (it.size || 8) * clamp(3 / depth, 0.8, 2.6) / 2 + 3) + pad;
+      v.project(camera); const dx = (v.x + 1) / 2 * innerWidth - cx, dy = (1 - v.y) / 2 * innerHeight - cy, sc = (dx * dx + dy * dy) / (rad * rad);
+      if (sc < bs) { bs = sc; best = it; }
     }
   }
   return best;
@@ -3198,7 +3224,7 @@ function showFeature(it) {
   if (it.lat != null) setPin(it.lat, it.lon); else removeLabels('pin');
   if (showThreatFeature(it)) { mediaButton(it); return; }
   if (it.kind === 'quake') openPopup(`<div class="pp-h"><div><h3>M${it.mag.toFixed(1)} earthquake</h3><small>${esc(it.place || '')}</small></div><button class="x" data-close>✕</button></div>
-    <div class="pp-grid" style="margin-top:12px"><div><small>Time</small><span>${ago(it.t)}</span></div><div><small>Depth</small><span>${it.depth.toFixed(0)} km</span></div>
+    <div class="pp-grid" style="margin-top:12px"><div><small>Time</small><span>${ago(it.t)}</span></div><div><small>Depth</small><span>${U.km(it.depth)}</span></div>
     <div><small>Magnitude</small><span>${it.mag.toFixed(1)}</span></div><div><small>Tsunami flag</small><span>${it.tsunami ? 'Yes' : 'No'}</span></div></div>
     <p class="note" style="margin-top:10px">${safeUrl(it.url) ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">USGS event page ↗</a>` : ''}</p>`);
   else openPopup(`<div class="pp-h"><div><h3>${esc(it.title)}</h3><small>${it.kind === 'fire' ? 'Wildfire' : 'Volcano'} · updated ${ago(it.t)}</small></div><button class="x" data-close>✕</button></div>
@@ -3219,11 +3245,14 @@ async function openWeather(lat, lon, name = null) {
   let place = name;
   if (!place && g.value) { const v = g.value; place = [v.city || v.locality, v.principalSubdivision, v.countryName].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', '); }
   if (!place) { const ct = COUNTRIES && countryAt(COUNTRIES, lat, lon); place = ct ? ct.name : Math.abs(lat) > 60 ? 'Polar region' : 'Open water / remote area'; }
-  const ln = strikesNear(lat, lon, 100, 30), al = alertsAt(lat, lon), sunEl = sunElevation(lat, lon);
+  const ln = strikesNear(lat, lon, 100, 30), al = alertsAt(lat, lon), sunEl = sunElevation(lat, lon, new Date()); // conditions are live, so is the sun
   let body;
   if (f.status === 'fulfilled') {
     const c = f.value.current, h = f.value.hourly;
-    const localT = new Date(Date.now() + (f.value.utc_offset_seconds || 0) * 1000).toISOString().slice(11, 16);
+    let localT; // the place's own clock, 12 or 24 h as the viewer's locale prefers
+    try { localT = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: f.value.timezone }).format(new Date()) + (f.value.timezone_abbreviation ? ' ' + f.value.timezone_abbreviation : ''); }
+    catch { localT = new Date(Date.now() + (f.value.utc_offset_seconds || 0) * 1000).toISOString().slice(11, 16); }
+    openWeather.last = [lat, lon, name];
     body = `<div class="pp-now"><div class="big">${U.tempN(c.temperature_2m)}</div><div class="cond"><b>${WMO[c.weather_code] || '—'}</b><br>Feels like ${U.tempN(c.apparent_temperature)} · local ${localT}</div></div>
     <div class="pp-grid">
       <div><small>Wind</small><span>${U.wind(c.wind_speed_10m)} ${compass(c.wind_direction_10m)}</span></div>
@@ -3233,14 +3262,16 @@ async function openWeather(lat, lon, name = null) {
       <div><small>Cloud cover</small><span>${c.cloud_cover}%</span></div>
       <div><small>Precipitation</small><span>${U.mm(c.precipitation || 0)}</span></div>
       <div><small>Sun elevation</small><span>${sunEl.toFixed(0)}°</span></div>
-      <div><small>Visibility</small><span>${c.visibility != null ? (c.visibility / 1000).toFixed(0) + ' km' : '—'}</span></div>
+      <div><small>Visibility</small><span>${c.visibility != null ? U.vis(c.visibility) : '—'}</span></div>
     </div>
     <div class="pp-sec"><h5>Next 24 hours</h5>${spark(h)}</div>`;
   } else body = `<p class="note">Point forecast unavailable (${f.reason.message}).</p>`;
-  const extra = `<div class="pp-sec"><h5>Lightning nearby</h5><div class="note">${L.connected || L.count ? (ln.n ? `<b style="color:var(--accent2)">${ln.n} strikes</b> within 100 km in the last 30 min, nearest ${ln.nearest.toFixed(0)} km` : 'No strikes within 100 km in the last 30 min') : 'Live lightning feed not connected'}</div></div>
+  const extra = `<div class="pp-sec"><h5>Lightning nearby</h5><div class="note">${L.connected || L.count ? (ln.n ? `<b style="color:var(--accent2)">${ln.n} strikes</b> within ${U.km(100)} in the last 30 min, nearest ${U.km(ln.nearest)}` : `No strikes within ${U.km(100)} in the last 30 min`) : 'Live lightning feed not connected'}</div></div>
   ${al.length ? `<div class="pp-sec"><h5>Active alerts</h5>${al.slice(0, 6).map(a => `<div class="alert" style="border-color:${ALERT_CATS[a.cat][1]}"><b>${esc(a.event)}</b><br><span class="note">${esc(a.headline || '')}</span></div>`).join('')}</div>` : ''}`;
   openPopup(`<div class="pp-h"><div><h3>${esc(place)}</h3><small>${coord}</small></div><button class="x" data-close>✕</button></div>${body}${extra}${threatNearHTML(lat, lon)}`);
 }
+// Open-Meteo's hourly times are the place's wall clock with no offset, so read them as UTC to format them
+const sparkHour = s => { const d = s && new Date(s + 'Z'); return d && !isNaN(d) ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) : ''; };
 function spark(h) {
   const T = h.temperature_2m || [], P = h.precipitation_probability || [], n = T.length; if (!n) return '';
   const W = 300, H = 70, mn = Math.min(...T), mx = Math.max(...T), sx = i => 4 + i / (n - 1) * (W - 8), sy = v => 8 + (1 - (v - mn) / ((mx - mn) || 1)) * (H - 28);
@@ -3250,7 +3281,7 @@ function spark(h) {
   return `<svg viewBox="0 0 ${W} ${H + 14}" width="100%" role="img" aria-label="24 hour temperature and rain chance">${bars}
   <path d="${path}" fill="none" stroke="#ffd25c" stroke-width="2" stroke-linejoin="round"/>
   <text x="4" y="10" fill="#e8eefc" font-size="10">${U.tempN(mx)}</text><text x="4" y="${H - 18}" fill="#8e9bb8" font-size="10">${U.tempN(mn)}</text>
-  ${[0, Math.floor(n / 2), n - 1].map(i => `<text x="${sx(i)}" y="${H + 12}" fill="#8e9bb8" font-size="9.5" text-anchor="${i ? i === n - 1 ? 'end' : 'middle' : 'start'}">${(times[i] || '').slice(11, 16)}</text>`).join('')}</svg>
+  ${[0, Math.floor(n / 2), n - 1].map(i => `<text x="${sx(i)}" y="${H + 12}" fill="#8e9bb8" font-size="9.5" text-anchor="${i ? i === n - 1 ? 'end' : 'middle' : 'start'}">${sparkHour(times[i])}</text>`).join('')}</svg>
   <div class="note"><span style="color:#ffd25c">━</span> temperature &nbsp; <span style="color:#5cc8ff">▮</span> chance of rain</div>`;
 }
 
@@ -3449,7 +3480,7 @@ function relatedNews(I) { // headlines about the event: its topic or its names, 
 }
 function mediaFacts(ev) { // what the crawl shows when no headline mentions the event yet
   const [t, s] = mediaHead(ev);
-  const x = ev.kind === 'quake' ? `depth ${(+ev.depth || 0).toFixed(0)} km` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : '';
+  const x = ev.kind === 'quake' ? `depth ${U.km(+ev.depth || 0)}` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : '';
   return [t, s, x, 'No headlines about it yet'].filter(Boolean).join('   ●   ');
 }
 
@@ -3755,23 +3786,36 @@ addEventListener('resize', () => { if (!pip.hidden) placePip(); });
    Search (Open-Meteo geocoding)
    ===================================================================== */
 const q = $('#q'), qres = $('#qres'); let qT;
+// each search has a number, so a slow answer for "par" can't replace the one for "paris"
+let qSeq = 0;
+async function runSearch(v) {
+  const id = ++qSeq;
+  try {
+    const js = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=6&language=en`);
+    if (id !== qSeq) return false;
+    const r = js.results || [];
+    qres.innerHTML = r.length ? r.map((p, i) => `<button data-i="${i}">${esc(p.name)} <small>${esc([p.admin1, p.country].filter(Boolean).join(', '))}</small></button>`).join('') : '<button disabled><small>No matches</small></button>';
+    qres.style.display = 'block'; qres._r = r; qres._v = v;
+  } catch (e) { if (id !== qSeq) return false; qres.innerHTML = `<button disabled><small>Search unavailable (${esc(e.message)})</small></button>`; qres.style.display = 'block'; }
+  return true;
+}
 q.addEventListener('input', () => {
-  clearTimeout(qT); const v = q.value.trim(); if (v.length < 2) { qres.style.display = 'none'; return; }
-  qT = setTimeout(async () => {
-    try {
-      const js = await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=6&language=en`);
-      const r = js.results || [];
-      qres.innerHTML = r.length ? r.map((p, i) => `<button data-i="${i}">${esc(p.name)} <small>${esc([p.admin1, p.country].filter(Boolean).join(', '))}</small></button>`).join('') : '<button disabled><small>No matches</small></button>';
-      qres.style.display = 'block'; qres._r = r;
-    } catch (e) { qres.innerHTML = `<button disabled><small>Search unavailable (${esc(e.message)})</small></button>`; qres.style.display = 'block'; }
-  }, 300);
+  clearTimeout(qT); const v = q.value.trim(); if (v.length < 2) { qSeq++; qres.style.display = 'none'; return; }
+  qT = setTimeout(() => runSearch(v), 300);
 });
 qres.addEventListener('click', e => {
   const b = e.target.closest('button[data-i]'); if (!b) return; const p = qres._r[+b.dataset.i];
   qres.style.display = 'none'; q.value = p.name; q.blur();
-  flyTo(p.latitude, p.longitude, 1.9); openWeather(p.latitude, p.longitude, [p.name, p.admin1 || p.country].filter(Boolean).join(', '));
+  // countries from higher up, states a little closer, towns close enough for their names to show
+  const fc = String(p.feature_code || ''), d = /^PCL/.test(fc) ? 2.4 : fc === 'ADM1' ? 1.6 : Math.min(camera.position.length(), 1.35);
+  flyTo(p.latitude, p.longitude, d); openWeather(p.latitude, p.longitude, [p.name, p.admin1 || p.country].filter(Boolean).join(', '));
 });
-q.addEventListener('keydown', e => { if (e.key === 'Enter') qres.querySelector('button[data-i]')?.click(); if (e.key === 'Escape') { qres.style.display = 'none'; q.blur(); } });
+q.addEventListener('keydown', async e => {
+  if (e.key === 'Enter') { // results for an older spelling are not what was typed: search now, then take the first
+    const v = q.value.trim(); if (v.length < 2) return;
+    if (qres._v !== v) { clearTimeout(qT); if (!(await runSearch(v))) return; }
+    qres.querySelector('button[data-i]')?.click();
+  } if (e.key === 'Escape') { qres.style.display = 'none'; q.blur(); } });
 document.addEventListener('click', e => { if (!e.target.closest('.search')) qres.style.display = 'none'; });
 
 /* =====================================================================
@@ -3928,7 +3972,7 @@ function sheetAway() { if (innerWidth < 760) { $('#panel').classList.add('hidden
 panelBody.addEventListener('click', e => {
   const t = e.target.closest('button,[data-acat],[data-ncat]'); if (!t) return;
   if (t.dataset.field) { S.field = t.dataset.field; saveSettings(); buildField(); renderPanel(); updateLegend(); }
-  if (t.dataset.units) { S.units = t.dataset.units; saveSettings(); renderPanel(); updateLegend(); }
+  if (t.dataset.units) { S.units = t.dataset.units; saveSettings(); renderPanel(); updateLegend(); if (!popup.hidden && openWeather.last && popup.querySelector('.pp-now')) openWeather(...openWeather.last); } // redraw an open forecast in the new units
   if (t.id === 'radarAnim') toggleRadarAnim();
   if (t.dataset.acat) { const k = t.dataset.acat; S.filters.alertTypes[k] = !S.filters.alertTypes[k]; saveSettings(); drawAlerts(); renderPanel(); }
   if (t.dataset.qper) { S.filters.quakePeriod = t.dataset.qper; saveSettings(); renderPanel(); safe(loadQuakes, 'quakes'); }
@@ -4006,26 +4050,30 @@ function fieldFmt(f) {
   if (f.unit === '°C') return v => U.tempN(v);
   if (f.unit === 'm/s') return v => U.wind(v).replace(' ', '');
   if (f.unit === 'hPa') return v => S.units === 'metric' ? v : (v * 0.02953).toFixed(1);
+  if (f.unit === 'mm/h') return v => S.units === 'metric' ? v + '' : (v / 25.4).toFixed(2);
   return v => v + (f.unit === '%' ? '%' : '');
 }
 function updateLegend() {
   const out = [];
-  const f = FIELDS[S.field]; if (f) out.push(legendBar(f.label + (f.unit === '°C' || f.unit === 'm/s' || f.unit === 'hPa' ? '' : ` (${f.unit})`), f.stops, fieldFmt(f)));
+  const f = FIELDS[S.field], m = S.units === 'metric', unitLbl = f && { '°C': m ? '°C' : '°F', hPa: m ? 'hPa' : 'inHg', 'mm/h': m ? 'mm/h' : 'in/h', 'm/s': '' }[f.unit];
+  if (f) out.push(legendBar(f.label + (unitLbl ? ` (${unitLbl})` : unitLbl === '' ? '' : ` (${f.unit})`), f.stops, fieldFmt(f)));
   if (S.layers.wind && grid) out.push(legendBar('Wind particles', [[0, '#9fd8ff'], [8, '#f4ffd0'], [17, '#ffad4a'], [33, '#ff3fd0']], v => U.wind(v).replace(' ', '')));
   if (S.layers.lightning) out.push(`<div class="lg glass"><b>Lightning age</b><div class="bar" style="background:linear-gradient(90deg,#fff,#ffe04d 25%,#f24d26)"></div><div class="ticks"><span>now</span><span>${Math.round(S.filters.lightningWindow / 2)} min</span><span>${S.filters.lightningWindow} min</span></div></div>`);
   if (S.layers.radar && radar.time) out.push(`<div class="lg glass"><b>Radar ${radar.anim ? '(loop) ' : ''}${fmtTime(radar.time)}</b><div class="bar" style="background:linear-gradient(90deg,#88ddee,#0099cc,#0077aa,#ffee00,#ffaa00,#ff4400,#c10000,#ff00ff)"></div><div class="ticks"><span>light</span><span>moderate</span><span>extreme</span></div></div>`);
   if (S.layers.storms && storms.length) out.push(`<div class="lg glass"><b>Cyclone category</b><div class="keys">${CAT.map(c => `<span><i style="background:${c[2]}"></i>${c[1]}</span>`).join('')}</div></div>`);
   if (S.layers.alerts && alerts.length) out.push(`<div class="lg glass"><b>US alerts</b><div class="keys">${Object.entries(ALERT_CATS).filter(([k]) => S.filters.alertTypes[k]).map(([, [l, c]]) => `<span><i style="background:${c}"></i>${l}</span>`).join('')}</div></div>`);
-  if (S.layers.quakes) out.push(`<div class="lg glass"><b>Earthquake depth</b><div class="keys"><span><i style="background:#ffd23f"></i>&lt;70 km</span><span><i style="background:#ff8a3d"></i>70–300</span><span><i style="background:#e0445a"></i>&gt;300 km</span></div></div>`);
+  if (S.layers.quakes) out.push(`<div class="lg glass"><b>Earthquake depth</b><div class="keys"><span><i style="background:#ffd23f"></i>&lt;${U.km(70)}</span><span><i style="background:#ff8a3d"></i>${U.km(70).split(' ')[0]}–${U.km(300)}</span><span><i style="background:#e0445a"></i>&gt;${U.km(300)}</span></div></div>`);
   const ek = [];
-  if (S.layers.gdacs && gdacsData.length) for (const l of ['Red', 'Orange', 'Green']) ek.push(['tri', GD_COL[l], l + ' alert']);
+  if (S.layers.gdacs && gdacsData.length) for (const l of ['Red', 'Orange', 'Green']) if (GD_RANK[l] >= (GD_RANK[S.filters.gdacsMin] || 0)) ek.push(['tri', GD_COL[l], l + ' alert']);
+  if (S.layers.fires && eonetData.fires.length) ek.push(['', '#ff6a2a', 'Wildfire']);
+  if (S.layers.volcanoes && eonetData.volcanoes.length) ek.push(['', '#ff2f6d', 'Volcano']);
   if (S.layers.conflict && wikiEvents.length) ek.push(['dia', NEWS.conflict[1], 'Conflict']);
   if (S.layers.news && wikiEvents.length) for (const [k, v] of Object.entries(NEWS)) if (k !== 'conflict' && S.filters.newsCats[k]) ek.push(['', v[1], v[2]]);
   if (S.layers.outbreaks && whoPts.length) ek.push(['ring', '#46f0c0', 'Outbreak']);
   if (S.layers.launches && launches.length) ek.push(['sq', '#c9b6ff', 'Launch']);
   if (ek.length) out.push(`<div class="lg glass"><b>Threats & events</b><div class="keys">${ek.map(([c, col, l]) => `<span><i class="${c}" style="--c:${col}${c === 'tri' ? '' : ';background:' + col}"></i>${l}</span>`).join('')}</div></div>`);
   if (S.layers.travel && travelReady) out.push(`<div class="lg glass"><b>UK travel advice</b><div class="keys">${['all', 'essential', 'allParts', 'essentialParts'].map(k => `<span><i class="${ADV[k].hatch ? 'hatch' : ''}" style="--c:${ADV[k].c};background:${ADV[k].c}"></i>${ADV[k].s}</span>`).join('')}</div></div>`);
-  $('#legend').innerHTML = out.slice(0, 8).join('');
+  $('#legend').innerHTML = out.slice(0, 9).join('');
 }
 
 /* =====================================================================
@@ -4095,6 +4143,7 @@ addEventListener('offline', () => toast('Offline: showing the last data received
 /* =====================================================================
    Main loop
    ===================================================================== */
+const clockFmt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }); // the viewer's local time
 const clock = $('#clock'), panelEl = $('#panel'); let lastT = performance.now(), lastClock = 0, lastEvents = 0, windAcc = 0;
 // one bad record in a feed must not stop the globe redrawing: log each failing step once and carry on
 const guard = (k, f) => { try { f(); } catch (e) { if (!guard[k]) { guard[k] = 1; console.error(k, e); } } };
@@ -4107,8 +4156,8 @@ function frame(now) {
   subsolarLbl.pos.copy(ll2v(ss.lat, ss.lon, 1.004));
   if (now - lastClock > 500) {
     lastClock = now;
-    const utc = new Date().toISOString().slice(11, 19);
-    clock.textContent = `${utc} UTC · ${L.connected ? recentCount() + ' strikes/min' : 'lightning offline'}`;
+    const nowD = new Date(), utc = nowD.toISOString().slice(11, 19);
+    clock.textContent = `${nowD.getTimezoneOffset() ? clockFmt.format(nowD) + ' · ' : ''}${phone() ? utc.slice(0, 5) : utc} UTC · ${L.connected ? recentCount() + ' strikes/min' : 'lightning offline'}`;
     $('#tlabel').innerHTML = sunOffsetH === 0 ? '<b>Live</b> · sun now' : `<b>${date.toISOString().slice(5, 16).replace('T', ' ')} UTC</b> · ${sunOffsetH > 0 ? '+' : ''}${sunOffsetH.toFixed(1)} h`;
     // worldwide lightning never pauses for 90 s, so a silent socket is a dead one (often after sleep or a network change)
     if (L.ws && Date.now() - L.lastMsg > 90e3 && L.lastMsg) { L.lastMsg = 0; setStatus('lightning', 'loading', 'stream went quiet, reconnecting…'); try { L.ws.close(); } catch {} }
@@ -4144,7 +4193,7 @@ function frame(now) {
   for (const k of ['radar', 'imerg', 'sst', 'aurora', 'storms', 'alerts', 'quakes', 'fires', 'volcanoes', 'clouds']) if (S.layers[k]) loaded.add(srcKey[k] || k);
   if (S.layers.lightning) connectLightning();
   gridPromise.then(() => { updateLegend(); renderPanel(); }).catch(() => {});
-})().catch(e => console.error('boot', e));
+})().catch(e => { console.error('boot', e); if (!$('#loader').classList.contains('done')) $('#loadmsg').textContent = 'The globe failed to start (' + e.message + '). Reload to try again.'; });
 // three.js already restores the context; this tells the viewer what happened
 let ctxLostT; canvas.addEventListener('webglcontextlost', () => { toast('Graphics were reset by the browser. Restoring…', 8000); ctxLostT = setTimeout(() => toast('Graphics could not be restored. Reload the page to continue.', 60000), 8000); });
 canvas.addEventListener('webglcontextrestored', () => { clearTimeout(ctxLostT); toast('Graphics restored'); });
