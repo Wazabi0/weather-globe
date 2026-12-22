@@ -13,8 +13,11 @@
 // On right now: the feeds don't say, but YouTube makes still pictures from a stream some
 // time after it is over (i.ytimg.com/vi/<id>/1.jpg), so a stream that has them has ended.
 // One without them is live, or ended in the last hours: on 22 December 2026, YouTube's own
-// player called 31 of 36 of them live. The page asks that player when it opens a stream,
-// and drops one that is over. Channels that call nearly every video LIVE are not listed.
+// player called 31 of 36 of them live. For a channel whose still pictures come many hours
+// late, a stream also counts as over once YouTube has changed its entry in the feed, which
+// happens when it ends (all 5 that had ended that day, and none of the 3 still on). The page
+// asks that player when it opens a stream, and drops one that is over. Channels that call
+// nearly every video LIVE are not listed.
 //
 // Some channels let a stream play only on YouTube itself. YouTube's oEmbed answer says
 // so (HTTP 401), so those are marked x and the page links to YouTube instead of showing
@@ -32,8 +35,8 @@ const NEWS_AGE_H = 72; // a news channel's stream older than this is its round-t
 const TIMEOUT_MS = 15000, MAX_ITEMS = 400;
 const UA = 'Mozilla/5.0 (compatible; feed-reader/1.0)';
 
-// [YouTube channel id, name, and 'cam' for cameras, whose streams can run for months, or 'us' for channels that follow
-// American storms and seldom say so in a title]
+// [YouTube channel id, name, and 'cam' for cameras, whose streams can run for months, 'us' for channels that follow
+// American storms and seldom say so in a title, or 'slow' where the still pictures come many hours late]
 const CHANNELS = [
   // agencies and international channels
   ['UChqUTb7kYRX8-EiaN3XFrSQ', 'Reuters'],
@@ -52,7 +55,7 @@ const CHANNELS = [
   ['UC7fWeaHhqgM4Ry-RMpM2YYw', 'TRT World'],
   ['UCvHDpsWKADrDia0c99X37vg', 'i24NEWS'],
   ['UC1_E8NeF5QHY2dtdLRBCCLA', 'Africanews'],
-  ['UCgp4A6I8LCWrhUzn-5SbKvA', 'TVC News'],
+  ['UCgp4A6I8LCWrhUzn-5SbKvA', 'TVC News', 'slow'],
   // Asia and Oceania
   ['UCSPEjw8F2nQDtmUKPFNF7_A', 'NHK World'],
   ['UC83jt4dlz1Gjl58fzQrrKZg', 'CNA'],
@@ -107,7 +110,8 @@ export function parseYouTubeFeed(xml) { // Atom: one <entry> per video, newest f
   for (const m of xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi)) {
     const e = m[1], v = tag(e, 'yt:videoId'), t = tag(e, 'title') || tag(e, 'media:title'), p = Date.parse(tag(e, 'published'));
     if (!/^[\w-]{11}$/.test(v) || !t || !isFinite(p)) continue;
-    out.push({ v, t: t.replace(/\s+/g, ' '), p: Math.round(p / 1000), d: blurb(tag(e, 'media:description')) });
+    const u = Date.parse(tag(e, 'updated'));
+    out.push({ v, t: t.replace(/\s+/g, ' '), p: Math.round(p / 1000), d: blurb(tag(e, 'media:description')), changed: u - p > 120e3 }); // changed: since it began
   }
   return out;
 }
@@ -147,15 +151,16 @@ async function main() {
   const seen = new Set(), all = [];
   results.forEach((r, c) => { for (const x of r.list) if (!seen.has(x.v)) { seen.add(x.v); all.push({ ...x, c }); } });
   const on = await pool(all, 12, x => running(x.v).catch(() => null));
-  let items = all.filter((x, i) => on[i] ?? last.has(x.v)); // no answer: it is on if it was on last time
+  let items = all.filter((x, i) => (on[i] ?? last.has(x.v)) && !(x.changed && CHANNELS[x.c][2] === 'slow')); // no answer: it is on if it was on last time
+  const over = all.length - items.length;
   const play = await pool(items, 4, x => last.has(x.v) ? (last.get(x.v).x ? 0 : 1) : embeddable(x.v).catch(() => null)); // no answer: assume it plays
-  items = items.filter((x, i) => { if (play[i] === 0) x.x = 1; if (!x.d) delete x.d; return play[i] !== -1; });
+  items = items.filter((x, i) => { if (play[i] === 0) x.x = 1; if (!x.d) delete x.d; delete x.changed; return play[i] !== -1; });
   items.sort((a, b) => b.p - a.p); items.length = Math.min(items.length, MAX_ITEMS);
   const channels = results.map((r, c) => ({ id: r.id, name: r.name, ok: r.ok, n: r.n, live: items.filter(x => x.c === c).length, ...(CHANNELS[c][2] === 'us' ? { us: 1 } : {}), ...(r.ok ? {} : { err: r.err }) }));
   for (const c of channels) console.log(`${c.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(22)} ${String(c.live).padStart(2)} on now${c.err ? '  ' + c.err : ''}`);
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify({ generated: new Date().toISOString(), channels, items }));
-  console.log(`${items.length} streams on now from ${channels.filter(c => c.ok).length} of ${channels.length} channels (${all.length - on.filter(Boolean).length} of ${all.length} are over, ${items.filter(x => x.x).length} play only on YouTube)`);
+  console.log(`${items.length} streams on now from ${channels.filter(c => c.ok).length} of ${channels.length} channels (${over} of ${all.length} are over, ${items.filter(x => x.x).length} play only on YouTube)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(e); process.exit(1); });

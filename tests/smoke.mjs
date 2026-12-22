@@ -44,10 +44,11 @@ const history = { v: 1, days: 30, outlets: ['BBC', 'Al Jazeera'], items: [[0, Ma
 const radar = { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: Math.round(now / 1e3) - 600, path: '/v2/radar/test' }] } };
 const aurora = { 'Forecast Time': iso(now), coordinates: [[0, 70, 10], [180, -70, 5]] };
 const LIVE_ID = 'AbCdEfGhIjK', on = Math.round(now / 1e3) - 3600;
-const live = { generated: iso(now - 600e3), channels: [{ id: 'UC1', name: 'NHK World', ok: true, n: 15, live: 1 }, { id: 'UC2', name: 'Storm chasers', ok: true, n: 15, live: 2, us: 1 }, { id: 'UC3', name: 'Cameras', ok: true, n: 15, live: 3 }], items: [
+const live = { generated: iso(now - 600e3), channels: [{ id: 'UC1', name: 'NHK World', ok: true, n: 15, live: 1 }, { id: 'UC2', name: 'Storm chasers', ok: true, n: 15, live: 2, us: 1 }, { id: 'UC3', name: 'Cameras', ok: true, n: 15, live: 3 }, { id: 'UC4', name: 'Reuters', ok: true, n: 15, live: 3 }, { id: 'UC5', name: 'TVC News', ok: true, n: 15, live: 1 }], items: [
   { v: LIVE_ID, t: 'LIVE: Strong earthquake shakes Japan, tsunami advisory issued', c: 0, p: on },
   { v: 'tornadoes_1', t: 'MASSIVE Tornado Threat - Live Storm Chasers', c: 1, p: on }, { v: 'tornadoes_2', t: 'LIVE: Tornado Coverage With Storm Chasers - Northeast', c: 1, p: on },
-  { v: 'semeru_cam1', t: '🔴 Live Now: 24/7 Erupting Semeru Volcano in Java, Indonesia in 4K Ultra HD', c: 2, p: on - 5e6 }, { v: 'subwayfune1', t: 'LIVE: Funeral for chef killed in New York subway attack', c: 2, p: on }, { v: 'kuwaitwar_1', t: 'US-Iran War LIVE: Iran’s DEADLY Missiles Pound US Sites In Kuwait', c: 2, p: on }] };
+  { v: 'semeru_cam1', t: '🔴 Live Now: 24/7 Erupting Semeru Volcano in Java, Indonesia in 4K Ultra HD', c: 2, p: on - 5e6 }, { v: 'subwayfune1', t: 'LIVE: Funeral for chef killed in New York subway attack', c: 2, p: on }, { v: 'kuwaitwar_1', t: 'US-Iran War LIVE: Iran’s DEADLY Missiles Pound US Sites In Kuwait', c: 2, p: on },
+  { v: 'dhakarally1', t: 'LIVE: Crowds gather in Dhaka', d: 'Crowds gather in the capital of Bangladesh.', c: 3, p: on }, { v: 'studionews1', t: 'LIVE: Latest news headlines from London', c: 3, p: on }, { v: 'recording_1', t: 'LIVE REPLAY: Parade in Nairobi', c: 3, p: on }, { v: 'kanorally_1', t: 'LIVE [KANO]: CAMPAIGN RALLY OF THE EDUCATION SECTOR', c: 4, p: on }] };
 const BMP = Buffer.alloc(54 + 3600, 120); // 40 x 30 grey pixels: satellite pictures under 3 KB count as not drawn yet
 BMP.fill(0, 0, 54); BMP.write('BM'); [[BMP.length, 2], [54, 10], [40, 14], [40, 18], [30, 22]].forEach(([v, at]) => BMP.writeUInt32LE(v, at)); BMP.writeUInt16LE(1, 26); BMP.writeUInt16LE(24, 28);
 const eumTimes = `<Layer><Dimension name="time" units="ISO8601">2024-09-23T00:00:00.000Z/${iso(Math.floor((now - 20 * 60e3) / 6e5) * 6e5)}/PT10M</Dimension></Layer>`;
@@ -150,7 +151,7 @@ try {
     await page.waitForFunction(() => window.__wg.status.live?.state === 'ok', null, { timeout: 20000 });
     await page.click('#threatBtn');
     await page.waitForSelector('.evl .lvb', { timeout: 10000 });
-    await page.click('.evl button:has(.lvb)');
+    await page.click('.evl button[data-ev]:has(.lvb)');
     await page.waitForSelector('#pip:not([hidden]) .pip-c button.lv', { timeout: 10000 });
     const r = await page.evaluate(() => ({ tab: document.querySelector('#pip [data-ptab="live"] span').textContent, src: document.querySelector('#pip [data-pane="live"] iframe')?.src || '' }));
     if (r.tab !== 'Live view' || !r.src.includes('/embed/' + LIVE_ID)) fail(JSON.stringify(r));
@@ -165,6 +166,26 @@ try {
     });
     const want = { tulsa: 'tornadoes_1', boston: 'tornadoes_1,tornadoes_2', semeru: 'semeru_cam1', merapi: '', kuwait: 'kuwaitwar_1' };
     for (const k in want) if (r[k] !== want[k]) fail(`${k}: ${r[k] || 'none'}, expected ${want[k] || 'none'}`);
+  });
+  await check('live views come up by themselves: the top bar counts them, a list and marks on the globe open them', async () => {
+    await page.waitForFunction(() => window.__wg.spots.length > 4, null, { timeout: 15000 }); // once the place names are in
+    const r = await page.evaluate(() => ({ spots: window.__wg.spots.map(s => s.tag).sort().join(), chip: document.querySelector('#liveBtn').innerText.replace(/\s+/g, ' ') }));
+    if (r.spots !== 'Dhaka,Japan,Kano,New York,Semeru' || !/5 to watch/i.test(r.chip)) fail(JSON.stringify(r)); // the studio show, the recording and the streams without a place get no mark
+    await page.click('#liveBtn'); await page.click('.evl button[data-lv]:has-text("Semeru")');
+    await page.waitForFunction(() => document.querySelector('#pip [data-pane="live"] iframe')?.src.includes('/embed/semeru_cam1') && /always on/.test(document.querySelector('#popup').textContent), null, { timeout: 10000 });
+    await page.evaluate(() => { window.__wg.closeMedia(); window.__wg.flyTo(23.8, 90.4, 2.4, 100); });
+    await page.waitForFunction(() => { const p = window.__wg.camPos(), at = p.map(x => x.toFixed(4)).join(), still = at === window.__at; window.__at = at; return still && Math.abs(Math.hypot(...p) - 2.4) < 0.02; }, null, { timeout: 15000 }); // there, and no longer turning
+    const box = await page.waitForFunction(() => window.__wg.liveTags.find(t => t.name === 'Dhaka')?.box, null, { timeout: 5000 }).then(h => h.jsonValue());
+    await page.evaluate(() => addEventListener('pointerdown', () => { const t = performance.now(); while (performance.now() - t < 700); }, { once: true })); // a slow frame between press and release: still a click
+    await page.mouse.click((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+    await page.waitForFunction(() => document.querySelector('#pip [data-pane="live"] iframe')?.src.includes('/embed/dhakarally1') && /Live on Reuters/.test(document.querySelector('#popup').textContent), null, { timeout: 10000 });
+    await page.evaluate(() => { window.__wg.closeMedia(); document.querySelector('.tabs [data-tab="layers"]').click(); });
+    const sw = page.locator('[data-layer="live"]'); await sw.evaluate(e => e.click());
+    await page.waitForFunction(() => document.querySelector('#liveBtn').hidden && !window.__wg.liveTags.some(t => t.box), null, { timeout: 5000 });
+    await page.locator('[data-layer="live"]').evaluate(e => e.click());
+    await page.waitForFunction(() => !document.querySelector('#liveBtn').hidden && window.__wg.spots.length === 5, null, { timeout: 5000 });
+    await page.evaluate(() => window.__wg.flyTo(20, 10, 3, 100));
+    await page.waitForFunction(() => Math.abs(Math.hypot(...window.__wg.camPos()) - 3) < 0.02, null, { timeout: 15000 });
   });
   await check('an eruption nobody streams: Meteosat shows it from above', async () => {
     await page.evaluate(() => window.__wg.openMedia({ kind: 'volcano', id: 'etna', title: 'Etna Volcano, Italy', lat: 37.75, lon: 15, t: Date.now() }));
