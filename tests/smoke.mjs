@@ -37,7 +37,10 @@ const topo = { type: 'Topology', transform: { scale: [1, 1], translate: [0, 0] }
 const launches = { results: [{ id: 'l1', name: 'Falcon 9 | Test', net: iso(now + 30 * H), status: { abbrev: 'Go', name: 'Go for Launch' }, launch_service_provider: { name: 'SpaceX' }, pad: { name: 'SLC-40', latitude: '28.56', longitude: '-80.57', location: { name: 'Cape Canaveral, FL, USA' } }, mission: { orbit: { name: 'LEO' }, description: 'Test' } }] };
 const d0 = new Date(now), TODAY_PAGE = `Portal:Current_events/${d0.getUTCFullYear()}_${d0.toLocaleString('en', { month: 'long', timeZone: 'UTC' })}_${d0.getUTCDate()}`;
 const HEADLINE = 'Floods hit Kenya as heavy rain continues';
-const news = { v: 1, generated: iso(now - 600e3), sources: [{ id: 'bbc', name: 'BBC', regions: ['WORLD'], country: null, ok: true, n: 1 }], items: [{ t: HEADLINE, u: 'https://example.com/a', s: [0], p: Math.round(now / 1e3) - 600 }] };
+const HEADLINE2 = 'Horrific floods hit Kenya after days of heavy rain, killing 12';
+const news = { v: 1, generated: iso(now - 600e3), sources: [{ id: 'bbc', name: 'BBC', regions: ['WORLD'], country: null, ok: true, n: 1 }, { id: 'aljazeera', name: 'Al Jazeera', regions: ['WORLD'], country: null, ok: true, n: 1 }],
+  items: [{ t: HEADLINE, u: 'https://example.com/a', s: [0], p: Math.round(now / 1e3) - 600 }, { t: HEADLINE2, u: 'https://example.com/b', s: [1], p: Math.round(now / 1e3) - 3000 }] };
+const history = { v: 1, days: 30, outlets: ['BBC', 'Al Jazeera'], items: [[0, Math.round(now / 1e3) - 600, HEADLINE], [1, Math.round(now / 1e3) - 3000, HEADLINE2]] };
 const radar = { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: Math.round(now / 1e3) - 600, path: '/v2/radar/test' }] } };
 const aurora = { 'Forecast Time': iso(now), coordinates: [[0, 70, 10], [180, -70, 5]] };
 
@@ -59,6 +62,7 @@ const MOCKS = [
   [/ll\.thespacedevs\.com\/2\.2\.0\/launch\/upcoming/, launches],
   [/raw\.githubusercontent\.com\/.*\/news-data\/news\.json/, news],
   [/raw\.githubusercontent\.com\/.*\/news-data\/local\//, { v: 1, places: {} }],
+  [/raw\.githubusercontent\.com\/.*\/news-data\/history\.json/, history],
   [/eonet\.gsfc\.nasa\.gov\/api\/v3\/events/, { events: [] }],
   [/commons\.wikimedia\.org\/w\/api\.php/, { query: { geosearch: [] } }],
   [/api\.weather\.gov\/alerts\/active/, { features: [] }],
@@ -96,6 +100,9 @@ try {
   await check('loader hides', () => page.waitForSelector('#loader.done', { state: 'attached', timeout: 20000 }));
   await check('threat badge scores', async () => {
     await page.waitForFunction(() => !/Loading|Unavailable/.test(document.querySelector('#threatBtn b').textContent), null, { timeout: 20000 });
+    // the badge shows a score once two domains have data; wait for all five, or a slow runner reads it before the conflict feed lands
+    await page.waitForFunction(() => window.__wg.threat?.dom?.length && window.__wg.threat.dom.every(d => d.have), null, { timeout: 20000 })
+      .catch(async () => fail('domains without data: ' + JSON.stringify(await page.evaluate(() => window.__wg.threat?.dom?.filter(d => !d.have).map(d => d.key)))));
     const s = await page.evaluate(() => window.__wg.threat?.score); if (!Number.isFinite(s)) fail('score ' + s);
     // locks the calibration for these fixtures: update only when the scoring is changed on purpose
     if (Math.abs(s - 16.19) > 0.5) fail(`score ${s.toFixed(2)}, expected about 16.19 (Guarded)`);
@@ -104,6 +111,21 @@ try {
   await check('news ticker shows the headline', async () => {
     await page.waitForFunction(h => document.querySelector('#newsBtn .nb-txt').textContent === h, HEADLINE, { timeout: 20000 });
     if (await page.locator('#newsBtn.off').count()) fail('ticker still .off');
+  });
+  await check('outlet chips, compare coverage and outlet card', async () => {
+    await page.click('#newsBtn');
+    await page.waitForSelector('#newsList .oc span', { timeout: 10000 }); // trust scores appear once data/outlets.json loads
+    const chip = await page.textContent('#newsList .oc'); if (!/BBC\s*75/.test(chip)) fail('BBC chip reads ' + chip);
+    await page.click('#newsList .cv');
+    await page.waitForSelector('#newsList .fv-o', { timeout: 5000 });
+    const v = await page.evaluate(() => ({ n: document.querySelectorAll('#newsList .fv-o').length, marked: [...document.querySelectorAll('#newsList mark.ch')].map(m => m.textContent), facts: document.querySelector('#newsList .fv-facts')?.textContent || '' }));
+    if (v.n !== 2) fail('story view lists ' + v.n + ' outlets');
+    if (!v.marked.includes('Horrific')) fail('charged word not marked: ' + v.marked);
+    if (!/12 killed/.test(v.facts)) fail('facts: ' + v.facts);
+    await page.click('#newsList .fv-o .oc');
+    await page.waitForFunction(() => /Trust score out of 100/.test(document.querySelector('#newsList .nl-b')?.textContent || ''), null, { timeout: 5000 });
+    await page.waitForFunction(() => /last 30 days/.test(document.querySelector('#newsList .nl-b')?.textContent || ''), null, { timeout: 10000 });
+    await page.click('[data-nclose]');
   });
   await check('feeds report ok', async () => {
     await page.waitForFunction(() => ['grid', 'gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo', 'launches', 'headlines', 'textures', 'borders'].every(k => window.__wg.status[k]?.state === 'ok'), null, { timeout: 20000 })
@@ -151,6 +173,11 @@ try {
       out.safeUrl = f.safeUrl('javascript:alert(1)') === null && f.safeUrl('https://a.b/c') === 'https://a.b/c';
       out.esc = f.esc('<img src=x onerror=1>') === '&lt;img src=x onerror=1&gt;';
       out.tc = f.tcKey('Super Typhoon Fung-Wong') === f.tcKey('FUNG-WONG-25');
+      const h1 = f.readHeadline('Terrorists massacre 10 worshippers in horrific Kabul attack'), h2 = f.readHeadline('Gunmen kill 10 at Kabul mosque; dozens injured');
+      out.framing = h1.charged.includes('horrific') && h1.labels.some(l => l[0] === 'terror') && h2.labels.some(l => l[0] === 'neutral')
+        && h1.facts.some(x => x.kind === 'killed' && x.n === 10) && h2.facts.some(x => x.kind === 'killed' && x.n === 10) && h2.facts.some(x => x.kind === 'injured')
+        && !f.readHeadline('Beirut port blast judge issues warrants').charged.length && !f.readHeadline('Nadal to face Shelton at MGM Slam').charged.length;
+      out.trust = f.outletTrust({ factual: 'high', cred: 'high', bias: -3 }).score === 90 && f.outletTrust({ factual: 'low', cred: 'low', bias: 7.8, questionable: 'x' }).score === 10;
       // a country that crosses 180°: points far away must not hit it, points on either side of the line must
       const C = f.buildCountries({ type: 'Topology', transform: { scale: [1, 1], translate: [0, 0] }, arcs: [[[170, 60], [-340, 0], [0, 10], [340, 0], [0, -10]]],
         objects: { countries: { type: 'GeometryCollection', geometries: [{ type: 'Polygon', arcs: [[0]], id: '1', properties: { name: 'Dateland' } }] } } });

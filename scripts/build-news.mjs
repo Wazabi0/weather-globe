@@ -226,6 +226,29 @@ await mkdir(dirname(OUT), { recursive: true });
 await writeFile(OUT, JSON.stringify({ v: 1, generated: new Date(now).toISOString(), sources, items }));
 console.log(`wrote ${OUT}`);
 
+/* ---------- headline history for the outlet trust and tone cards ---------- */
+// news.json keeps three days. history.json keeps every headline of the last 30 days as [outlet, time (s), title],
+// so the page can show how an outlet writes about a topic or a country over weeks, compared with the other outlets.
+// About 1 MB; the page loads it only when someone opens an outlet's card.
+const HISTORY_DAYS = 30;
+try {
+  const outlets = [], oi = new Map(), rows = [], seenT = new Set(), minT = Math.round(now / 1000) - HISTORY_DAYS * 86400;
+  const add = (name, p, t) => {
+    if (!name || !t || !(p >= minT)) return;
+    const k = name + '|' + titleKey(t); if (seenT.has(k)) return; seenT.add(k);
+    if (!oi.has(name)) { oi.set(name, outlets.length); outlets.push(name); }
+    rows.push([oi.get(name), p, clip(t, 220)]);
+  };
+  for (const it of items) add(sources[it.s[0]].name, it.p, it.t);
+  try {
+    const H = JSON.parse(await readFile(process.env.HISTORY_PREV || 'prev/history.json', 'utf8'));
+    for (const [o, p, t] of H.items || []) add(H.outlets?.[o], p, t);
+  } catch {}
+  rows.sort((a, b) => b[1] - a[1]);
+  await writeFile(join(dirname(OUT), 'history.json'), JSON.stringify({ v: 1, generated: new Date(now).toISOString(), days: HISTORY_DAYS, outlets, items: rows }));
+  console.log(`history: ${rows.length} headlines from ${outlets.length} outlets over ${HISTORY_DAYS} days`);
+} catch (e) { console.error('history.json not written:', e?.message || e); }
+
 /* ---------- local news: Google News searches for cities and regions, in turns ---------- */
 // Each place keeps its last search for up to a week, so a run only refreshes the places that are due:
 // capitals every 6 hours, other big cities and regions every 12. Google News refuses (HTTP 429) when GitHub's

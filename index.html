@@ -250,6 +250,58 @@ a.ni:focus-visible{outline:none}
 .ni small{display:block;margin-top:4px;color:var(--muted);font-size:11px}
 .ni em{font-style:normal;color:#ff4d6d;font-weight:700;font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;margin-right:7px;vertical-align:1px}
 .nl-f{padding:9px 14px 11px;border-top:1px solid var(--line)}
+/* news trust and framing: outlet chips, compare coverage, outlet cards */
+.ni>a{display:block;color:inherit;text-decoration:none}
+.ni>a:hover b,.ni>a:focus-visible b{color:var(--accent)}
+.ni>a:focus-visible{outline:none}
+.ni small{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.oc{display:inline-flex;align-items:center;gap:5px;padding:1px 7px 1px 6px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);font-size:11px;cursor:pointer;line-height:1.5}
+.oc:hover{border-color:var(--accent)}
+.oc i{width:8px;height:8px;border-radius:50%;flex:none}
+.oc i.nr{border:1px dashed #8b95ad}
+.oc span{font-weight:700;font-variant-numeric:tabular-nums}
+.cv{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:999px;border:1px solid rgba(92,200,255,.35);background:rgba(92,200,255,.08);color:var(--accent);font-size:11px;cursor:pointer;line-height:1.5}
+.cv:hover{background:rgba(92,200,255,.18)}
+.lbar{display:inline-flex;width:46px;height:6px;border-radius:3px;overflow:hidden;gap:1px;background:rgba(255,255,255,.06)}
+.lbar.big{display:flex;width:100%;height:12px;border-radius:6px;margin:6px 0 2px;gap:2px}
+.lbar i{display:block;min-width:3px}
+.nl-back{padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;font-size:12px}
+.nl-back:hover{border-color:var(--accent)}
+.nl-b .fv h4{margin:12px 0 2px;font-size:15px;line-height:1.35;text-transform:none;letter-spacing:0;color:var(--text)}
+.lbar-k{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11px;color:var(--muted)}
+.lbar-k i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.fv .note{margin:4px 0 6px}
+.fv-s{margin:4px 0;color:#b4bfd6;font-size:12px;line-height:1.45}
+.fv-facts{margin:4px 0;padding-left:18px;font-size:12.5px;line-height:1.5}
+.fv-facts li.ok::marker{content:'✓  ';color:#2ee6a8}
+.fv-facts li.warn::marker{content:'≠  ';color:#ffd25c}
+.fv-o{padding:8px 0;border-bottom:1px solid rgba(150,180,255,.07);display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.fv-o small{color:var(--muted);font-size:11px}
+.fv-h{flex-basis:100%;font-weight:600;line-height:1.4;margin:2px 0}
+.fv-h a{color:var(--text);text-decoration:none}
+.fv-h a:hover{color:var(--accent)}
+.tb{font-size:9.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:1px 6px;border-radius:4px}
+.tb.nt{background:rgba(201,210,230,.12);color:#c9d2e6}.tb.ch{background:rgba(255,77,109,.16);color:#ff8aa0}.tb.hr{background:rgba(255,159,26,.16);color:#ffb85c}.tb.sf{background:rgba(46,230,168,.14);color:#6ff0c2}
+mark{background:none;color:inherit;border-radius:3px;padding:0 2px}
+mark.ch{background:rgba(255,77,109,.22);color:#ffb3c1}
+mark.lb-neutral{background:rgba(201,210,230,.16)}mark.lb-fighters{background:rgba(255,210,92,.2);color:#ffe199}mark.lb-terror{background:rgba(255,120,60,.24);color:#ffc39e}mark.lb-state{background:rgba(177,140,255,.24);color:#d7c6ff}
+.fv-trust{display:flex;align-items:center;gap:12px;margin:10px 0 4px}
+.fv-trust b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.fv-trust span{display:block;font-weight:600}
+.fv-trust small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.fv-scale{position:relative;height:10px;border-radius:5px;margin:8px 4px 2px;background:linear-gradient(90deg,#3d7bff,#7fb0ff 30%,#c9d2e6 50%,#ff9b9b 70%,#ff4d5e)}
+.fv-scale i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.fv-scl{display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px;margin:0 2px}
+.fv-div{margin:6px 0}
+.fv-dr{display:grid;grid-template-columns:minmax(0,1fr) 120px 86px;align-items:center;gap:8px;font-size:12px;padding:2px 0}
+.fv-dr>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-db{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.06)}
+.fv-db::after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
+.fv-db i{position:absolute;top:0;bottom:0;border-radius:4px}
+.fv-db i.neg{background:#ff9f1a}.fv-db i.pos{background:#2ee6a8}
+.fv-dr small{color:var(--muted);font-size:11px}
+.fv-n{font-size:11px}
+.lnk{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
 #top .brand,#top .tbadge,#top .ibtn{flex-shrink:0}
 .search{min-width:140px}
 @media (min-width:761px) and (max-width:1300px){ /* too narrow to share the top row: the ticker gets a row of its own */
@@ -571,7 +623,7 @@ const SOURCES = {
   fcdo: ['Travel advice', 'UK Foreign, Commonwealth & Development Office via GOV.UK'],
   spacewx: ['Space weather', 'NOAA SWPC storm scales and Kp index'],
   launches: ['Rocket launches', 'The Space Devs Launch Library 2'],
-  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job'],
+  headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job. Outlet lean, factual-reporting and credibility ratings from Media Bias/Fact Check'],
   places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in'],
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
 };
@@ -2885,6 +2937,287 @@ function newsFor(sc, D) { // a country's news newest first; a country with littl
   return { label: 'World', items: pick(it => it.w, 25, true), more: [] };
 }
 
+/* ---------- News trust and framing ----------
+   Three things, each meant to be read at a glance:
+   1. Every outlet gets a chip: a dot for its political lean and a trust score out of 100. Both come from Media
+      Bias/Fact Check (MBFC) ratings in data/outlets.json, checked on the date stored there; the score is
+      MBFC's factual-reporting rating, nudged by its credibility rating and lowered for extreme or
+      questionable sources (outletTrust below shows the sums). Outlets MBFC hasn't rated say "Not rated".
+   2. A story that several outlets carry gets "Compare N outlets": the numbers they agree on (killed,
+      injured...), the words each uses for who did it (gunmen, militants, terrorists) and which headlines use
+      charged, emotive wording, with the words marked. Headlines are grouped by the words they share.
+   3. An outlet's card shows how its headlines over the last 30 days (history.json on the news-data branch)
+      compare with every other outlet's on the same topics and countries: harsher, in line or softer.
+   Tone is counted from words in headlines, not read by a person, so it is a hint, and the cards say so. */
+const OUTLETS_URL = 'data/outlets.json';
+let OUTLETS = null, outletsP = null; // { byName: Map(normalised name -> rating), list, checked }
+const outletKey = s => fold(String(s || '')).toLowerCase().replace(/&/g, ' and ').replace(/^the\s+/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function wantOutlets() {
+  if (OUTLETS || outletsP) return outletsP;
+  return outletsP = fetchJSON(OUTLETS_URL, {}, 20000).then(J => {
+    if (!Array.isArray(J?.outlets)) throw new Error('unexpected outlets.json format');
+    const byName = new Map();
+    for (const o of J.outlets) for (const n of [o.name, ...(o.aka || [])]) byName.set(outletKey(n), o);
+    OUTLETS = { byName, list: J.outlets, checked: J.checked, source: J.source };
+    if (!newsList.hidden) renderNewsList();
+  }).catch(e => { outletsP = null; console.warn('outlets.json', e); });
+}
+// MBFC's own words for where an outlet sits, as five steps plus the special cases
+const LEAN = {
+  left: ['Left', '#3d7bff', -2], 'left-center': ['Lean left', '#7fb0ff', -1], center: ['Centre', '#c9d2e6', 0],
+  'right-center': ['Lean right', '#ff9b9b', 1], right: ['Right', '#ff4d5e', 2],
+  'pro-science': ['Pro-science', '#2ee6a8', 0], questionable: ['Questionable', '#ffb020', null], conspiracy: ['Conspiracy', '#ffb020', null], satire: ['Satire', '#b18cff', null],
+};
+const FACTUAL = { 'very high': 95, high: 85, 'mostly factual': 70, mixed: 50, low: 30, 'very low': 10 };
+const rating = name => OUTLETS?.byName.get(outletKey(name)) || null;
+function outletTrust(o) { // trust out of 100 and the sums behind it, from MBFC's ratings
+  if (!o || FACTUAL[o.factual] == null) return null;
+  const parts = [[`Factual reporting: ${cap(o.factual)}`, FACTUAL[o.factual]]];
+  if (o.cred) parts.push([`MBFC credibility: ${cap(o.cred)}`, o.cred === 'high' ? 5 : o.cred === 'low' ? -10 : 0]);
+  if (o.questionable || o.lean === 'conspiracy') parts.push(['Rated a questionable source', -10]);
+  else if (o.bias != null && Math.abs(o.bias) >= 8) parts.push(['Extreme bias', -10]);
+  return { score: Math.max(0, Math.min(100, parts.reduce((a, p) => a + p[1], 0))), parts };
+}
+const cap = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+const trustColor = s => s == null ? '#8b95ad' : s >= 80 ? '#2ee6a8' : s >= 65 ? '#a8e05f' : s >= 50 ? '#ffd25c' : s >= 35 ? '#ff9f1a' : '#ff4d6d';
+function outletChip(name) {
+  const o = rating(name), t = outletTrust(o), L = LEAN[o?.lean] || null;
+  const tip = o ? `${o.name}: ${L ? L[0] : 'no lean rating'}${t ? `, trust ${t.score}/100` : ''}${o.questionable ? ', questionable source' : ''} (Media Bias/Fact Check). Click for details.` : `${name}: not rated by Media Bias/Fact Check. Click for its headline tone.`;
+  return `<button class="oc" data-outlet="${esc(name)}" title="${esc(tip)}"><i style="background:${L ? L[1] : 'transparent'}" class="${L ? '' : 'nr'}"></i>${esc(name)}${t ? `<span style="color:${trustColor(t.score)}">${t.score}</span>` : ''}</button>`;
+}
+
+/* --- reading a headline: tone, charged words, labels, numbers --- */
+// Charged words: emotive or sensational wording that a plain wire report would avoid.
+const CHARGED = 'slams|slammed|rips into|ripped into|destroy|destroys|obliterate|obliterates|eviscerate|eviscerates|shock|shocking|shocked|horrific|horrifying|horror|brutal|brutally|savage|savagely|barbaric|barbarism|chilling|outrage|outraged|outrageous|furious|fury|rage|raging|chaos|chaotic|meltdown|bombshell|disgrace|disgraceful|humiliate|humiliating|humiliation|explosive|stunning|stuns|stunned|slaughter|slaughtered|butcher|butchered|bloodbath|carnage|nightmare|catastrophic|catastrophe|devastating|devastated|terrifying|terrified|panic|frenzy|scathing|lashes out|hits back|torches|crushes|crushed|annihilate|vile|evil|heinous|sick|monstrous|monster|thugs|mob|draconian|disastrous|fiasco|debacle|farce|sham|insane|unhinged|deranged|hysteria|hysterical|witch hunt|cover-up|coverup|propaganda|lies|liar|lying|betrayal|betrays|betrayed|traitor|traitors|apocalyptic|doomed|hellish|hell|jaw-dropping|mind-blowing|explodes|erupts|fumes|seethes|slamming|destroying|ruthless|cruel|atrocity|atrocities|genocidal|bloodthirsty|cowardly|coward|cowards|shameful|shame|disgusting|appalling|grotesque|sinister|menace|menacing|reckless|tyranny|tyrant';
+// Labels: words that decide who someone is or who is to blame. Which one an outlet picks is the framing.
+const LABELS = [
+  ['neutral', 'gunman|gunmen|attacker|attackers|assailant|assailants|suspect|suspects|shooter|shooters|perpetrator|perpetrators|armed men'],
+  ['fighters', 'militant|militants|insurgent|insurgents|rebel|rebels|fighters|guerrilla|guerrillas|armed group|armed groups|separatist|separatists|resistance'],
+  ['terror', 'terrorist|terrorists|terror|terrorism|jihadist|jihadists|jihadi|extremist|extremists|radical|radicals|islamist|islamists'],
+  ['state', 'regime|junta|occupation|occupiers|occupying|invader|invaders|invasion|puppet|dictatorship|apartheid|genocide|ethnic cleansing|war crime|war crimes|massacre|massacres|so-called'],
+];
+const NEG = 'kill|kills|killed|killing|killings|dead|death|deaths|die|dies|died|dying|attack|attacks|attacked|bomb|bombs|bombing|bombed|blast|explosion|war|wars|crisis|crash|crashes|crashed|collapse|collapses|collapsed|fear|fears|feared|threat|threats|threaten|threatens|warn|warns|warning|violence|violent|injured|injures|wounded|hurt|arrest|arrests|arrested|accuse|accused|accuses|charged|fraud|corrupt|corruption|scandal|protest|protests|clash|clashes|flood|floods|flooding|fire|fires|wildfire|earthquake|quake|storm|disaster|victim|victims|shooting|shot|murder|murdered|rape|abuse|abused|fail|fails|failed|failure|loss|losses|lose|loses|lost|slump|plunge|plunges|fall|falls|fell|drop|drops|cut|cuts|layoffs|sanction|sanctions|condemn|condemns|condemned|criticise|criticises|criticised|criticize|criticizes|criticized|row|dispute|ban|bans|banned|deadly|fatal|missing|hostage|hostages|famine|hunger|outbreak|strike|strikes|raid|raids|riot|riots|jail|jailed|prison|sentenced|guilty|blame|blames|blamed|deny|denies|denied|reject|rejects|rejected|refuse|refuses|refused|worst|crackdown|displaced|refugees|toll|casualties|emergency|chaos|danger|dangerous|suspend|suspended|halt|halts|halted|delay|delays|delayed|shortage|shortages|recession|inflation|debt|bankrupt|bankruptcy|resign|resigns|resigned|sacked|fired|ousted|coup|unrest|tension|tensions|escalate|escalates|escalation|destroyed|damage|damaged|burn|burned|sink|sinks|sank|stabbed|stabbing|torture|tortured|kidnap|kidnapped|abducted|executed|execution|slams|slammed|shock|outrage|furious|brutal|horrific|devastating|catastrophic|massacre|slaughter|carnage|terror|terrorist|terrorists|genocide|atrocity|atrocities';
+const POS = 'win|wins|won|winning|winner|victory|peace|deal|deals|agreement|agree|agrees|agreed|ceasefire|truce|rescue|rescued|rescues|save|saves|saved|recovery|recover|recovers|recovered|growth|grow|grows|boost|boosts|boosted|celebrate|celebrates|celebrated|celebration|award|awards|awarded|success|successful|breakthrough|hope|hopes|hopeful|aid|help|helps|helped|support|supports|release|released|freed|reopen|reopens|reopened|gain|gains|improve|improves|improved|praise|praised|praises|welcome|welcomes|welcomed|honour|honor|honoured|honored|launch|launches|launched|approve|approves|approved|record|best|safe|safely|survive|survives|survived|survivor|survivors|reunite|reunited|thanks|unveil|unveils|unveiled|open|opens|opened|wed|wedding|cure|vaccine|protect|protects|protected|restore|restores|restored|rebuild|rebuilds|peaceful|calm|unity|united|progress|benefit|benefits|invest|investment|surge|surges|soar|soars|rally|rallies|joy|love|first|historic|champion|champions|innovative|milestone|lifts|lifted';
+const W_RE = s => new RegExp(`(^|[^\\p{L}\\p{N}])(${s})(?![\\p{L}\\p{N}])`, 'giu');
+const CHARGED_RE = W_RE(CHARGED), NEG_RE = W_RE(NEG), POS_RE = W_RE(POS);
+const LABEL_RE = LABELS.map(([k, s]) => [k, W_RE(s)]);
+const FACT_KIND = [['killed', 'dead|killed|deaths?|die[sd]?|lives|bodies|fatalities'], ['injured', 'injured|wounded|hurt|injuries'], ['missing', 'missing|unaccounted'], ['arrested', 'arrested|arrests|detained'], ['displaced', 'displaced|evacuated|homeless|fled|flee']]
+  .map(([k, w]) => [k, new RegExp(`^ (?:[a-z'-]+ ){0,2}?(?:were |are |have been |feared |reported |confirmed |now )?(?:${w})\\b`)]);
+const FACT_N = `(\\d{1,3}(?:,\\d{3})+|\\d+|${Object.keys(NUMW).join('|')})`, FACT_Q = '(at least |more than |over |nearly |almost |up to |about |around |some )?';
+const FACT_NUM_RE = new RegExp(`\\b${FACT_Q}(?:a )?${FACT_N}(?![\\w-])`, 'g');
+const FACT_VERB = [['killed', new RegExp(`\\b(?:(?:kill(?:s|ed|ing)?|massacres?d?|slaughter(?:s|ed)?) |(?:death |the )?toll (?:rises |climbs |jumps |reaches |hits |nears |passes |tops |now )?(?:to |at |of )?)${FACT_Q}${FACT_N}(?![\\w-])`, 'g')], ['injured', new RegExp(`\\b(?:injur(?:e|es|ed|ing)|wound(?:s|ed|ing)) ${FACT_Q}${FACT_N}(?![\\w-])`, 'g')]];
+function readHeadline(text) { // everything the framing views need from one headline, worked out once
+  const t = fold(text), low = t.toLowerCase();
+  const charged = [...new Set([...t.matchAll(CHARGED_RE)].map(m => m[2].toLowerCase()))];
+  const labels = []; for (const [k, re] of LABEL_RE) for (const m of t.matchAll(re)) labels.push([k, m[2].toLowerCase()]);
+  const neg = [...t.matchAll(NEG_RE)].length, pos = [...t.matchAll(POS_RE)].length;
+  const facts = [];
+  const num = w => NUMW[w] ?? +w.replace(/,/g, ''), push = (kind, n, q, w) => {
+    if (!isFinite(n) || n <= 0 || n > 1e6 || (n >= 1900 && n <= 2100 && /^\d{4}$/.test(w))) return; // years
+    if (!facts.some(f => f.kind === kind && f.n === n)) facts.push({ kind, n, approx: !!q || /s$/.test(w), word: /^[a-z]+s$/.test(w) ? w : null });
+  };
+  for (const m of low.matchAll(FACT_NUM_RE)) {
+    const rest = low.slice(m.index + m[0].length, m.index + m[0].length + 48);
+    if (/^ ?(?:%|per ?cent|years?|months?|days?|hours?|km|miles?|million|billion|bn|m\b)/.test(rest)) continue;
+    const kind = FACT_KIND.find(([, re]) => re.test(rest))?.[0]; if (kind) push(kind, num(m[2]), m[1], m[2]);
+  }
+  for (const [kind, re] of FACT_VERB) for (const m of low.matchAll(re)) push(kind, num(m[2]), m[1], m[2]);
+  return { charged, labels, tone: Math.max(-3, Math.min(3, pos - neg)), neg, pos, facts };
+}
+const headInfo = it => it.hi || (it.hi = readHeadline(it.t));
+function markHeadline(text, hi) { // the headline with its charged words and labels marked
+  let h = esc(text);
+  const words = [...hi.charged, ...hi.labels.map(l => l[1])].sort((a, b) => b.length - a.length);
+  if (!words.length) return h;
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return h.replace(re, (m, a, w) => { const lab = hi.labels.find(l => l[1] === w.toLowerCase()); return `${a}<mark class="${lab ? 'lb-' + lab[0] : 'ch'}" title="${lab ? LABEL_NAMES[lab[0]] : 'Charged, emotive wording'}">${w}</mark>`; });
+}
+const LABEL_NAMES = { neutral: 'Neutral description (gunmen, attackers, suspects)', fighters: 'Fighters, militants, rebels', terror: 'Terrorism label', state: 'Loaded political label (regime, occupation, genocide...)' };
+
+/* --- topics, for the outlet cards --- */
+const TOPIC_WORDS = {
+  conflict: 'war|wars|army|military|troops|soldiers|missile|missiles|drone|drones|airstrike|airstrikes|strike|strikes|shelling|ceasefire|truce|militant|militants|rebels|insurgents|attack|attacks|bomb|bombing|terror|terrorist|terrorists|hostage|hostages|invasion|offensive|frontline|nato|weapons|gunmen|killed',
+  politics: 'election|elections|vote|votes|voters|poll|polls|parliament|senate|congress|president|prime minister|minister|government|opposition|party|campaign|referendum|cabinet|coalition|lawmakers|mp|mps|governor|mayor|policy|bill|law',
+  crime: 'police|court|judge|trial|jail|jailed|prison|arrest|arrested|murder|charged|sentenced|guilty|crime|fraud|corruption|investigation|lawsuit|sued|stabbing|shooting|drugs|cartel|gang',
+  disaster: 'earthquake|quake|flood|floods|flooding|storm|cyclone|typhoon|hurricane|tornado|wildfire|fire|landslide|eruption|volcano|tsunami|drought|crash|derailed|collapse|disaster|rescue|evacuated',
+  economy: 'economy|economic|inflation|market|markets|stocks|shares|trade|tariff|tariffs|bank|banks|rates|gdp|budget|tax|taxes|jobs|oil|prices|investment|investors|company|firms|business|exports|imports|debt|currency',
+  health: 'health|hospital|hospitals|doctors|virus|outbreak|disease|vaccine|cancer|covid|ebola|cholera|measles|patients|medical|drug|mpox|dengue|malaria',
+  climate: 'climate|emissions|carbon|warming|environment|pollution|heatwave|renewable|cop',
+  intl: 'talks|summit|diplomat|diplomats|diplomatic|embassy|sanctions|treaty|un|united nations|eu|visit|delegation|ambassador|foreign minister|bilateral',
+};
+const TOPIC_RE = Object.entries(TOPIC_WORDS).map(([k, s]) => [k, W_RE(s)]);
+const TOPIC_NAMES = { conflict: 'War and conflict', politics: 'Politics', crime: 'Crime and courts', disaster: 'Disasters', economy: 'Economy', health: 'Health', climate: 'Climate', intl: 'Diplomacy' };
+function topicsOf(text) { const t = fold(text), out = []; for (const [k, re] of TOPIC_RE) { re.lastIndex = 0; if (re.test(t)) out.push(k); } return out; }
+
+/* --- grouping headlines about the same story --- */
+const STOP = new Set('the a an and or of to in on at for from by with as is are was were be been has have had will would after before over under into about amid against says say said new more than its it his her their they this that what who how why when where not no up out off just us after first last two one year years day days week report reports news live latest update video watch could may might can also back down still amid during while being'.split(' '));
+const stem = w => w.length > 4 ? w.replace(/(?:ing|ed|es|s)$/, '') : w;
+function storyTokens(it) {
+  if (it.tk) return it.tk;
+  const words = fold(it.t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !STOP.has(w) && (w.length > 2 || /\d/.test(w)));
+  it.tkc = new Set(fold(it.t).split(/[^\p{L}\p{N}]+/u).slice(1).filter(w => /^(?:\p{Lu}|\d)/u.test(w) && w.length > 1).map(w => stem(w.toLowerCase()))); // names and numbers
+  return it.tk = new Set(words.map(stem));
+}
+let storyIx = null; // { items, byTok: Map(token -> items), n }
+function storyIndex() {
+  const items = newsData ? [...newsData.items] : [];
+  for (const e of localNews.values()) for (const l of e.byKey.values()) items.push(...l);
+  if (storyIx && storyIx.n === items.length && storyIx.d === newsData) return storyIx;
+  const byTok = new Map();
+  for (const it of items) for (const w of storyTokens(it)) { let l = byTok.get(w); if (!l) byTok.set(w, l = []); l.push(it); }
+  return storyIx = { items, byTok, n: items.length, d: newsData };
+}
+const outletFamily = s => outletKey(s).replace(/^(local|bbc|rnz|guardian|france 24|npr|abc news)\b.*/, '$1'); // one publisher's regional editions count once
+const BOILER = /^(?:today in|news ?(?:wrap|in brief|summary)|morning|evening|the latest|live|watch|in pictures|quiz|letters?)\b|roundup|round-up|what we know|briefing/i;
+function sameStory(it) { // headlines from other outlets about the same story, within two days
+  if (it.same && it.sameN === storyIx?.n) return it.same;
+  const ix = storyIndex(), A = storyTokens(it), hits = new Map(), rare = new Set();
+  for (const w of A) { // very common words don't group stories, and two headlines must share at least one uncommon word (a name, a place)
+    const l = ix.byTok.get(w); if (!l || l.length > 60) continue;
+    for (const o of l) if (o !== it) { hits.set(o, (hits.get(o) || 0) + 1); if (l.length <= 8 && (it.tkc.has(w) || storyTokens(o) && o.tkc.has(w))) rare.add(o); }
+  }
+  const out = [], seen = new Set([outletFamily(it.src)]);
+  if (BOILER.test(fold(it.t))) { it.sameN = ix.n; return it.same = out; }
+  const cand = [...hits].filter(([o, n]) => {
+    if (n < 2 || (!rare.has(o) && n < 4) || Math.abs((o.p || 0) - (it.p || 0)) > 48 * 3600) return false;
+    const B = storyTokens(o);
+    return n / Math.min(A.size, B.size) >= 0.5 && n / (A.size + B.size - n) >= 0.25 && (n >= 3 || Math.min(A.size, B.size) <= 4);
+  }).sort((a, b) => b[1] - a[1]);
+  for (const [o] of cand) { const k = outletFamily(o.src); if (seen.has(k) || BOILER.test(fold(o.t))) continue; seen.add(k); out.push(o); }
+  it.sameN = ix.n; return it.same = out;
+}
+
+/* --- the compare view for one story --- */
+let newsView = null; // null: the headline list; { kind: 'story', it } | { kind: 'outlet', name } | { kind: 'outlets' }
+function leanBar(names, big) { // counts of outlets on each side, as one bar
+  const c = { left: 0, 'left-center': 0, center: 0, 'right-center': 0, right: 0, other: 0 };
+  for (const n of names) { const o = rating(n); c[o && c[o.lean] != null && o.lean !== 'other' ? o.lean : o?.lean === 'pro-science' ? 'center' : 'other']++; }
+  const tot = names.length || 1, seg = k => c[k] ? `<i style="flex:${c[k]};background:${k === 'other' ? '#4a5470' : LEAN[k][1]}" title="${c[k]} ${k === 'other' ? 'not rated or not left-right' : LEAN[k][0].toLowerCase()}"></i>` : '';
+  return { html: `<span class="lbar${big ? ' big' : ''}">${['left', 'left-center', 'center', 'right-center', 'right', 'other'].map(seg).join('')}</span>`, c, tot };
+}
+function leanSummary(c) {
+  const L = c.left + c['left-center'], R = c.right + c['right-center'], C = c.center, rated = L + R + C;
+  if (rated < 2) return 'Too few rated outlets to say where the coverage comes from.';
+  const most = L > R + C ? 'the left' : R > L + C ? 'the right' : C >= L && C >= R ? 'the centre' : L > R ? 'the centre and left' : 'the centre and right';
+  const blind = L && !R ? ' No right-leaning outlet in the feed carries it.' : R && !L ? ' No left-leaning outlet in the feed carries it.' : '';
+  return `Most coverage comes from ${most}.${blind}`;
+}
+function factsAgreed(group) { // per kind of number: what the outlets say, and whether they agree
+  const by = new Map();
+  for (const it of group) for (const f of headInfo(it).facts) { let m = by.get(f.kind); if (!m) by.set(f.kind, m = []); if (!m.some(x => x.it.src === it.src)) m.push({ ...f, it }); }
+  const out = [];
+  for (const [kind, l] of by) {
+    const vals = new Map(); for (const f of l) vals.set(f.n, (vals.get(f.n) || 0) + 1);
+    const top = [...vals].sort((a, b) => b[1] - a[1] || b[0] - a[0]), lo = Math.min(...vals.keys()), hi = Math.max(...vals.keys());
+    const say = n => l.find(f => f.n === n && f.word)?.word || n.toLocaleString('en-GB');
+    let text;
+    if (vals.size === 1) text = l.length > 1 ? `${l.length} outlets agree: ${l.some(f => f.approx) ? 'at least ' : ''}${say(lo)} ${kind}` : `${say(lo)} ${kind} (one outlet gives a number)`;
+    else text = `Outlets give ${say(lo)} to ${say(hi)} ${kind}; most say ${say(top[0][0])}. Early tolls usually rise, so the newest report is often the higher one.`;
+    out.push({ kind, text, agree: vals.size === 1 && l.length > 1 });
+  }
+  return out;
+}
+function renderStoryView(it) {
+  const group = [it, ...sameStory(it)].sort((a, b) => (a.p || 0) - (b.p || 0)), names = group.map(g => g.src);
+  const bar = leanBar(names, true), facts = factsAgreed(group);
+  const avgTone = group.reduce((a, g) => a + headInfo(g).tone, 0) / group.length;
+  const labelsUsed = new Map(); for (const g of group) for (const [k, w] of headInfo(g).labels) { if (!labelsUsed.has(k)) labelsUsed.set(k, new Set()); labelsUsed.get(k).add(g.src); }
+  let h = `<div class="fv"><h4>${esc(it.t)}</h4><p class="note">${group.length} outlets carry this story${it.p ? `, first reported ${ago(group[0].p * 1000)}` : ''}.</p>`;
+  const key = ['left', 'left-center', 'center', 'right-center', 'right'].filter(k => bar.c[k]).map(k => `<span><i style="background:${LEAN[k][1]}"></i>${LEAN[k][0]} ${bar.c[k]}</span>`);
+  if (bar.c.other) key.push(`<span><i style="background:#4a5470"></i>Not rated ${bar.c.other}</span>`);
+  h += `<h5>Who covers it</h5>${bar.html}<div class="lbar-k">${key.join('')}</div><p class="fv-s">${leanSummary(bar.c)}</p>`;
+  h += `<h5>What they agree on</h5>`;
+  h += facts.length ? `<ul class="fv-facts">${facts.map(f => `<li class="${f.agree ? 'ok' : 'warn'}">${esc(f.text)}</li>`).join('')}</ul>` : '<p class="fv-s">The headlines give no tolls or counts to compare. Open the reports for the details.</p>';
+  if (labelsUsed.size > 1 || labelsUsed.has('terror') || labelsUsed.has('state')) {
+    h += `<h5>Words used for who did it</h5><ul class="fv-facts">${[...labelsUsed].map(([k, s]) => `<li><mark class="lb-${k}">${esc(LABEL_NAMES[k].split(' (')[0])}</mark> ${[...s].map(esc).join(', ')}</li>`).join('')}</ul>`;
+    if (labelsUsed.size > 1) h += '<p class="fv-s">Outlets describe the people involved differently. Which word a report picks is part of how it frames the story.</p>';
+  }
+  h += `<h5>How each outlet tells it</h5>`;
+  for (const g of group) {
+    const hi = headInfo(g), d = hi.tone - avgTone;
+    const badge = hi.charged.length ? ['Charged', 'ch'] : d <= -1.5 ? ['Harsher than the rest', 'hr'] : d >= 1.5 ? ['Softer than the rest', 'sf'] : ['Neutral', 'nt'];
+    const u = /^https?:\/\/[^\s"'<>]+$/i.test(g.u || '') ? g.u : null;
+    h += `<div class="fv-o">${outletChip(g.src)}<span class="tb ${badge[1]}">${badge[0]}</span>${g.p ? `<small>${ago(g.p * 1000)}</small>` : ''}<div class="fv-h">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${markHeadline(g.t, hi)}</a>` : markHeadline(g.t, hi)}</div></div>`;
+  }
+  h += `<p class="note fv-n"><mark class="ch">Marked</mark> words are emotive or sensational wording; coloured ones are labels for the people involved. Tone is counted from words in the headlines, not judged by a person, so treat it as a pointer and read the reports. Headlines are grouped by the words they share, so now and then an unrelated story slips in.</p></div>`;
+  return h;
+}
+
+/* --- the outlet card --- */
+let HIST = null, histP = null; // history.json: { outlets, items[[o, p, t]] } -> per-headline readings
+const histUrl = repo => `https://raw.githubusercontent.com/${repo}/news-data/history.json?t=${Math.floor(Date.now() / 3600e3)}`;
+function wantHistory() {
+  if (HIST || histP) return histP;
+  return histP = (async () => {
+    let J = null;
+    try { J = await fetchJSON(histUrl(NEWS_REPO), {}, 30000); } catch (e) { if (NEWS_REPO === NEWS_HOME) throw e; J = await fetchJSON(histUrl(NEWS_HOME), {}, 30000); }
+    if (!Array.isArray(J?.items) || !Array.isArray(J.outlets)) throw new Error('unexpected history.json format');
+    HIST = { days: J.days || 30, rows: J.items.filter(r => Array.isArray(r) && typeof r[2] === 'string').map(([o, p, t]) => ({ src: String(J.outlets[o] || ''), p, t })), stats: null };
+  })().catch(e => { histP = null; HIST = { failed: true, rows: [] }; console.warn('history.json', e); }).finally(() => { if (newsView?.kind === 'outlet' || newsView?.kind === 'outlets') renderNewsList(); });
+}
+function histRows() { // the 30-day history, or the three days in news.json until it loads
+  const rows = HIST?.rows?.length ? HIST.rows : (newsData?.items || []).map(it => ({ src: it.src, p: it.p, t: it.t }));
+  if (rows.stats) return rows;
+  if (!GAZ) gazetteer();
+  for (const r of rows) { const hi = headInfo(r); r.tp = topicsOf(r.t); r.cs = [...placesIn(r.t).cs]; r.ok = outletKey(r.src); r.tone = hi.tone; r.ch = hi.charged.length > 0; }
+  // what every outlet together sounds like on each subject: the baseline an outlet is compared with
+  const base = new Map(), add = (k, r) => { let b = base.get(k); if (!b) base.set(k, b = { n: 0, tone: 0, ch: 0, by: new Map() }); b.n++; b.tone += r.tone; b.ch += r.ch; const o = b.by.get(r.ok) || { n: 0, tone: 0 }; o.n++; o.tone += r.tone; b.by.set(r.ok, o); };
+  for (const r of rows) { add('*', r); for (const t of r.tp) add('t:' + t, r); for (const c of r.cs) add('c:' + c, r); }
+  rows.stats = base; return rows;
+}
+function outletStats(name) {
+  const rows = histRows(), k = outletKey(name), mine = rows.filter(r => r.ok === k), base = rows.stats, subj = [];
+  for (const [key, b] of base) {
+    if (key === '*') continue;
+    const me = b.by.get(k); if (!me || me.n < 5) continue;
+    const others = { n: b.n - me.n, tone: b.tone - me.tone }; if (others.n < 12 || b.by.size < 4) continue;
+    const d = me.tone / me.n - others.tone / others.n;
+    subj.push({ key, label: key.startsWith('t:') ? TOPIC_NAMES[key.slice(2)] : niceName(key.slice(2)), n: me.n, d });
+  }
+  subj.sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const all = base.get('*'), meN = mine.length, meCh = mine.filter(r => r.ch).length, meTone = mine.reduce((a, r) => a + r.tone, 0);
+  return { n: meN, chPct: meN ? meCh / meN : 0, allChPct: all ? all.ch / all.n : 0, tone: meN ? meTone / meN : 0, allTone: all ? all.tone / all.n : 0, subj, examples: mine.filter(r => r.ch).slice(0, 3), days: HIST?.rows?.length ? HIST.days : 3 };
+}
+const pct = x => `${Math.round(x * 100)}%`;
+function toneWord(d) { return d <= -0.6 ? 'much harsher' : d <= -0.25 ? 'harsher' : d >= 0.6 ? 'much softer' : d >= 0.25 ? 'softer' : 'in line'; }
+function renderOutletView(name) {
+  wantHistory();
+  const o = rating(name), t = outletTrust(o), L = LEAN[o?.lean] || null, S = outletStats(name);
+  let h = `<div class="fv"><h4>${esc(o?.name || name)}</h4>`;
+  if (o) {
+    h += `<p class="note">${[o.country, o.type, o.funding === 'public' ? 'Public or state funded' : ''].filter(Boolean).map(esc).join(' · ')}</p>`;
+    if (o.questionable) h += `<p class="fv-s"><mark class="ch">Questionable source</mark> MBFC lists: ${esc(o.questionable)}.</p>`;
+    h += `<div class="fv-trust"><b style="color:${trustColor(t?.score)}">${t ? t.score : '–'}</b><div><span>Trust score out of 100</span>${t ? `<small>${t.parts.map(p => `${esc(p[0])} ${p[1] >= 0 && p !== t.parts[0] ? '+' : ''}${p[1]}`).join(' · ')}</small>` : ''}</div></div>`;
+    h += `<h5>Political lean</h5>`;
+    if (o.bias != null && L?.[2] != null) h += `<div class="fv-scale"><i style="left:${50 + Math.max(-10, Math.min(10, o.bias)) * 5}%"></i></div><div class="fv-scl"><span>Left</span><span>Centre</span><span>Right</span></div><p class="fv-s">${L[0]} (${o.bias > 0 ? '+' : ''}${o.bias} on MBFC's scale from −10 to +10).</p>`;
+    else h += `<p class="fv-s">${L ? `${L[0]}: ` : ''}MBFC gives no left-right placement for this outlet.</p>`;
+  } else h += `<p class="note">Media Bias/Fact Check has not rated this outlet, so there is no trust score or lean. The tone figures below come only from its own headlines.</p>`;
+  h += `<h5>How it writes (${S.days === 3 ? 'last 3 days' : `last ${S.days} days`}, ${pl(S.n, 'headline')})</h5>`;
+  if (!S.n) h += '<p class="fv-s">No headlines from this outlet in the collected news yet.</p>';
+  else {
+    h += `<ul class="fv-facts"><li>${pct(S.chPct)} of its headlines use charged, emotive words (${pct(S.allChPct)} across all outlets).</li><li>Overall tone: ${toneWord(S.tone - S.allTone)} compared with the other outlets.</li></ul>`;
+    const top = S.subj.slice(0, 8);
+    if (top.length) {
+      h += `<h5>Compared with other outlets on the same subjects</h5><div class="fv-div">`;
+      for (const s of top) { const w = Math.min(50, Math.abs(s.d) * 40); h += `<div class="fv-dr" title="${esc(`${s.label}: ${pl(s.n, 'headline')}, tone ${s.d > 0 ? '+' : ''}${s.d.toFixed(2)} against the other outlets`)}"><span>${esc(s.label)}</span><span class="fv-db"><i class="${s.d < 0 ? 'neg' : 'pos'}" style="${s.d < 0 ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></span><small>${toneWord(s.d)}</small></div>`; }
+      h += `</div><p class="fv-s">Harsher means its headlines on that subject use more negative words than the other outlets' do on the same subject; softer means fewer. A long bar on one country or topic is the kind of pattern worth a closer look.</p>`;
+    } else h += `<p class="fv-s">${HIST || S.days > 3 ? 'Not enough headlines on any one subject yet to compare it with the other outlets.' : 'Loading 30 days of headlines…'}</p>`;
+    if (S.examples.length) h += `<h5>Recent charged headlines</h5>${S.examples.map(r => `<p class="fv-h">${markHeadline(r.t, headInfo(r))}</p>`).join('')}`;
+  }
+  h += `<p class="note fv-n">${o ? `Lean, factual reporting and credibility: <a href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Media Bias/Fact Check's rating</a>, checked ${esc(OUTLETS.checked)}. ` : ''}Tone is counted from words in headlines, so it is a hint, not a verdict. <button class="lnk" data-outlets>All outlets</button></p></div>`;
+  return h;
+}
+function renderOutletsView() {
+  wantHistory();
+  const names = [...new Set([...(newsData?.sources || []).filter(s => s.ok).map(s => s.name), ...(newsSel.items || []).concat(newsSel.more || []).map(it => it.src)])].filter(Boolean);
+  const rows = names.map(n => ({ n, o: rating(n), t: outletTrust(rating(n))?.score ?? -1 })).sort((a, b) => b.t - a.t || a.n.localeCompare(b.n));
+  let h = `<div class="fv"><h4>Outlets in this feed</h4><p class="note">Sorted by trust score. Click one for its lean and how its headlines compare with the others.</p>`;
+  h += leanBar(names, true).html;
+  h += rows.map(r => `<div class="fv-o">${outletChip(r.n)}<small>${r.o ? `${LEAN[r.o.lean]?.[0] || ''} · ${cap(r.o.factual || '')}` : 'Not rated'}</small></div>`).join('');
+  h += `<p class="note fv-n">Ratings: <a href="https://mediabiasfactcheck.com/methodology/" target="_blank" rel="noopener noreferrer">Media Bias/Fact Check</a>, checked ${esc(OUTLETS?.checked || '')}. Trust score: factual reporting (Very high 95, High 85, Mostly factual 70, Mixed 50, Low 30, Very low 10), +5 for high credibility, −10 for low credibility, and −10 for an extreme or questionable rating.</p></div>`;
+  return h;
+}
+
 /* ---------- Breaking news: ticker and list ---------- */
 const newsBtn = $('#newsBtn'), newsList = $('#newsList');
 let newsData = null, newsErr = false, newsScopeNow = { k: '' }, newsSel = { label: 'World', items: [], more: [] };
@@ -2966,11 +3299,14 @@ function nextHeadline() {
   const txt = newsBtn.querySelector('.nb-txt'); txt.classList.add('out');
   setTimeout(() => { tickIdx++; showTicker(); txt.classList.remove('out'); }, 250);
 }
+let rowItems = []; // the headlines in the open list, so a "Compare" button can find its story
 function newsRow(it) {
   const u = /^https?:\/\/[^\s"'<>]+$/i.test(it.u || '') ? it.u : null;
-  const meta = [it.src + (it.ns > 1 ? ` +${it.ns - 1}` : ''), it.p ? ago(it.p * 1000) : '', it.cs.slice(0, 3).map(niceName).join(', ')].filter(Boolean).join(' · ');
-  const body = `<b>${isFresh(it) ? '<em>Breaking</em>' : ''}${esc(it.t)}</b>${it.d ? `<p>${esc(it.d)}</p>` : ''}<small>${esc(meta)}</small>`;
-  return u ? `<a class="ni" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${body}</a>` : `<div class="ni">${body}</div>`;
+  const meta = [it.p ? ago(it.p * 1000) : '', it.cs.slice(0, 3).map(niceName).join(', ')].filter(Boolean).join(' · ');
+  const body = `<b>${isFresh(it) ? '<em>Breaking</em>' : ''}${esc(it.t)}</b>${it.d ? `<p>${esc(it.d)}</p>` : ''}`;
+  const same = sameStory(it), i = rowItems.push(it) - 1;
+  const cmp = same.length ? `<button class="cv" data-story="${i}" title="See how ${same.length + 1} outlets report this story">${leanBar([it.src, ...same.map(o => o.src)]).html}Compare ${same.length + 1} outlets</button>` : '';
+  return `<div class="ni">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${body}</a>` : body}<small>${it.src ? outletChip(it.src) : ''}${esc(meta)}${cmp}</small></div>`;
 }
 function renderNewsList() {
   listT = performance.now();
@@ -2979,6 +3315,16 @@ function renderNewsList() {
     newsList.innerHTML = `<div class="nl-h"><b>Breaking news</b>${close}</div><div class="nl-b"><p class="note">${newsErr ? 'The headlines could not be loaded right now. The globe tries again every 10 minutes, and the Sources tab shows what failed.' : 'Loading headlines…'}</p></div>`;
     return;
   }
+  wantOutlets();
+  if (newsView) {
+    const body = newsView.kind === 'story' ? renderStoryView(newsView.it) : newsView.kind === 'outlet' ? renderOutletView(newsView.name) : renderOutletsView();
+    const keep = newsList.querySelector('.nl-b')?.scrollTop || 0, same = newsList.dataset.view === newsView.key;
+    newsList.innerHTML = `<div class="nl-h"><button class="nl-back" data-nback>‹ Headlines</button>${close}</div><div class="nl-b">${body}</div>`;
+    newsList.dataset.view = newsView.key; if (same) newsList.querySelector('.nl-b').scrollTop = keep;
+    return;
+  }
+  newsList.dataset.view = '';
+  rowItems = [];
   const sc = newsScopeNow, N = newsSel, D = newsData;
   let h = `<div class="nl-h"><div class="crumbs"><button data-nscope="world" class="${sc.region ? '' : 'on'}">World</button>`;
   if (sc.region) h += `<i>›</i><button data-nscope="r:${sc.region}" class="${sc.country ? '' : 'on'}">${REGION_NAMES[sc.region]}</button>`;
@@ -2991,7 +3337,7 @@ function renderNewsList() {
   if (N.more.length) h += `<h5>More from ${N.moreLabel}</h5>${N.more.map(newsRow).join('')}`;
   const how = P ? (P.searched ? `Headlines for ${esc(P.label)} also come from a Google News search for its name, run every few hours. ` : '')
     : sc.country ? 'Zoom in closer for a state, province or city, or click a name on the globe. ' : sc.region ? '' : 'Zoom in on a region, then a country, then a city to follow its news. ';
-  h += `</div><div class="nl-f note">${how}Headlines from ${D.sources.filter(s => s.ok).length} news sites, collected ${ago(Date.parse(D.generated))}. Each is placed by the places it names, so a few may land in the wrong place.</div>`;
+  h += `</div><div class="nl-f note">${how}Headlines from ${D.sources.filter(s => s.ok).length} news sites, collected ${ago(Date.parse(D.generated))}. Each is placed by the places it names, so a few may land in the wrong place. Outlet chips show lean and a trust score out of 100 (<button class="lnk" data-outlets>all outlets</button>).</div>`;
   newsList.innerHTML = h;
 }
 function toggleNews(open = newsList.hidden) {
@@ -3004,10 +3350,20 @@ newsBtn.addEventListener('mouseenter', () => { tickHold = true; });
 newsBtn.addEventListener('mouseleave', () => { tickHold = false; });
 newsBtn.addEventListener('focus', () => { tickHold = true; }); // keyboard users get the same pause as the mouse
 newsBtn.addEventListener('blur', () => { tickHold = false; });
+function openNewsView(v) { newsView = v; renderNewsList(); const b = newsList.querySelector('.nl-b'); if (b) b.scrollTop = 0; }
 newsList.addEventListener('click', e => {
+  const f = e.target.closest('[data-outlet],[data-story],[data-outlets],[data-nback]');
+  if (f) {
+    e.preventDefault();
+    if (f.hasAttribute('data-nback')) openNewsView(null);
+    else if (f.hasAttribute('data-outlets')) openNewsView({ kind: 'outlets', key: 'outlets' });
+    else if (f.dataset.outlet) openNewsView({ kind: 'outlet', name: f.dataset.outlet, key: 'o:' + f.dataset.outlet });
+    else { const it = rowItems[+f.dataset.story]; if (it) openNewsView({ kind: 'story', it, key: 's:' + it.u }); }
+    return;
+  }
   const t = e.target.closest('[data-nclose],[data-nscope]'); if (!t) return;
   if (t.hasAttribute('data-nclose')) { toggleNews(false); return; }
-  const s = t.dataset.nscope;
+  const s = t.dataset.nscope; newsView = null;
   if (s === 'world') { const p = v2ll(camera.position); flyTo(p.lat, p.lon, Math.max(3.1, camera.position.length())); }
   else if (s.startsWith('r:')) { const v = REGION_VIEW[s.slice(2)]; if (v) flyTo(v[0], v[1], v[2]); }
   else if (s.startsWith('p:')) { const p = PLACES?.byKey.get(s.slice(2)); if (p) openPlaceNews(p); }
@@ -4548,7 +4904,7 @@ window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
   media: M, openMedia, closeMedia, mediaInfo, relatedNews,
   // pure helpers for tests/smoke.mjs
-  fn: { subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
+  fn: { readHeadline, outletTrust, outletKey, sameStory, topicsOf, factsAgreed, get outlets() { return OUTLETS; }, subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
 </script>
 </body>
 </html>
