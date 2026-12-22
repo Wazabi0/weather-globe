@@ -709,20 +709,22 @@ const HI_SRC = {
 const HI_REF = { labels: 'World_Boundaries_and_Places', roads: 'World_Transportation' }; // Esri reference overlays (transparent PNG)
 const hiRefUrl = (k, z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/${HI_REF[k]}/MapServer/tile/${z}/${y}/${x}`;
 const HI_TOP = 1.1, HI_FULL = 0.55; // heights (Earth radii) where tiles start to show and fully cover the 4K picture
+const HI_NIGHT = { value: 0 }; // shared by every tile
 const mercLat = f => Math.atan(Math.sinh(Math.PI * (1 - 2 * f))) / DEG;
 const TILE_VS = VERT.replace('varying vec2 vUv;', 'attribute vec2 tuv; varying vec2 vUv2; varying vec2 vUv;').replace('vUv = uv;', 'vUv = uv; vUv2 = tuv;');
 const TILE_FS = earthMat.fragmentShader
-  .replace('uniform sampler2D dayMap,', 'uniform sampler2D tileMap, ovMap; uniform float fade, wAmt, ovAmt; varying vec2 vUv2;\nuniform sampler2D dayMap,')
+  .replace('uniform sampler2D dayMap,', 'uniform sampler2D tileMap, ovMap; uniform float fade, wAmt, ovAmt, nightLift; varying vec2 vUv2;\nuniform sampler2D dayMap,')
   .replace('vec3 day = texture2D(dayMap, vUv).rgb;\n  float water = texture2D(specMap, vUv).r;', 'vec3 day = texture2D(tileMap, vUv2).rgb;\n  float water = texture2D(specMap, vUv).r * wAmt;')
+  .replace('vec3 col = day * (diff * 1.25 * sunCol + 0.012)', 'vec3 col = day * (diff * 1.25 * sunCol + 0.012 + nightLift)') // close up, the night side stays faintly visible
   .replace('gl_FragColor = vec4(col, 1.);', 'vec4 ov = texture2D(ovMap, vUv2); col = mix(col, ov.rgb * mix(0.6, 1., dayAmt), ov.a * ovAmt);\n  gl_FragColor = vec4(col, fade);');
 function tileMat(tex) { // the Earth's uniform objects are shared, so its textures, sun and settings apply to every tile
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...earthMat.uniforms, tileMap: { value: tex }, ovMap: { value: blank }, fade: { value: 0 }, wAmt: { value: 1 }, ovAmt: { value: 1 } },
+    uniforms: { ...earthMat.uniforms, tileMap: { value: tex }, ovMap: { value: blank }, nightLift: HI_NIGHT, fade: { value: 0 }, wAmt: { value: 1 }, ovAmt: { value: 1 } },
     vertexShader: TILE_VS, fragmentShader: TILE_FS, transparent: true, depthTest: false, depthWrite: false,
   });
   m.extensions = { derivatives: true }; return m;
 }
-if (!/tileMap, vUv2/.test(TILE_FS) || !/ovAmt\);/.test(TILE_FS)) console.warn('high-res tile shader: Earth shader text changed, tiles may look wrong');
+if (!/tileMap, vUv2/.test(TILE_FS) || !/ovAmt\);/.test(TILE_FS) || !/nightLift\)/.test(TILE_FS)) console.warn('high-res tile shader: Earth shader text changed, tiles may look wrong');
 const HI = {
   tiles: new Map(), group: new THREE.Group(), active: 0, want: [], shown: new Set(), lastT: 0, lastCam: new THREE.Vector3(), dirty: true,
   frustum: new THREE.Frustum(), m4: new THREE.Matrix4(), sph: new THREE.Sphere(), ok: 0, err: 0, z: 0, srcKey: null, ovKey: '',
@@ -812,7 +814,7 @@ function hiresTick(now) {
     HI.ovKey = ovKey;
     for (const t of HI.tiles.values()) if (t.mesh) { const u = t.mesh.material.uniforms; if (u.ovMap.value !== blank) { u.ovMap.value.dispose(); u.ovMap.value = blank; } t.ovState = null; if (ovKey && hiOvWanted(t.z)) hiLoadOv(t); }
   }
-  const altFade = smooth(HI_TOP, HI_FULL, alt);
+  const altFade = smooth(HI_TOP, HI_FULL, alt); HI_NIGHT.value = 0.09 * smooth(0.25, 0.01, alt);
   if (HI.dirty || now - HI.lastT > 120 && camera.position.distanceToSquared(HI.lastCam) > 1e-12) hiSelect(now);
   for (const t of HI.shown) { const u = t.mesh.material.uniforms; u.fade.value = altFade * clamp((now - t.born) / 350, 0, 1); }
   if (HI.shown.size && [...HI.shown].some(t => now - t.born < 400)) HI.dirty = true; // keep fading in
