@@ -24,7 +24,7 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 // ---------- fixtures (minimal shapes the page reads) ----------
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const grid = Array.from({ length: 17 * 30 }, () => ({ current: { time: iso(now).slice(0, 16), temperature_2m: 15, relative_humidity_2m: 60, pressure_msl: 1013, cloud_cover: 50, precipitation: 0, weather_code: 1, wind_speed_10m: 5, wind_direction_10m: 270, wind_gusts_10m: 8, cape: 100 } }));
-const gdacs = { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [140, 36] }, properties: { eventtype: 'EQ', eventid: 1, alertlevel: 'Orange', name: 'Earthquake in Japan', eventname: '', country: 'Japan', iscurrent: 'true', fromdate: iso(now - 6 * H).slice(0, 19), todate: iso(now - H).slice(0, 19), datemodified: iso(now - H).slice(0, 19), severitydata: { severitytext: 'Magnitude 6.4M, Depth:10km' }, url: { report: 'https://www.gdacs.org/report.aspx?eventid=1' } } }] };
+const gdacs = { features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [140, 36] }, properties: { eventtype: 'EQ', eventid: 1, episodeid: 2, alertlevel: 'Orange', name: 'Earthquake in Japan', eventname: '', country: 'Japan', iscurrent: 'true', fromdate: iso(now - 6 * H).slice(0, 19), todate: iso(now - H).slice(0, 19), datemodified: iso(now - H).slice(0, 19), severitydata: { severitytext: 'Magnitude 6.4M, Depth:10km' }, url: { report: 'https://www.gdacs.org/report.aspx?eventid=1' } } }] };
 const sigQuakes = { features: [{ geometry: { coordinates: [140.1, 36.1, 10] }, properties: { mag: 6.4, place: 'near Tokyo, Japan', time: now - 6 * H, url: 'https://earthquake.usgs.gov/earthquakes/eventpage/us7000test', alert: 'yellow', tsunami: 0, sig: 700 } }] };
 const scales = { 0: { DateStamp: iso(now).slice(0, 10), TimeStamp: '12:00:00', G: { Scale: '1', Text: 'minor' }, S: { Scale: '0', Text: 'none' }, R: { Scale: '0', Text: 'none' } }, 1: { G: { Scale: '0' } }, 2: { G: { Scale: '0' } }, 3: { G: { Scale: '0' } } };
 const kp = [['time_tag', 'Kp', 'a_running', 'station_count'], [iso(now - 3 * H).replace('T', ' ').slice(0, 19), '3.33', '18', '8']];
@@ -48,6 +48,7 @@ const aurora = { 'Forecast Time': iso(now), coordinates: [[0, 70, 10], [180, -70
 const MOCKS = [
   [/api\.open-meteo\.com\/v1\/forecast/, grid],
   [/gdacs\.org\/gdacsapi\/api\/events\/geteventlist\//, gdacs],
+  [/gdacs\.org\/gdacsapi\/api\/polygons\/getgeometry/, { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[139, 35], [141, 35], [141, 37], [139, 37], [139, 35]]] }, properties: {} }] }],
   [/earthquake\.usgs\.gov\/.*significant_week/, sigQuakes],
   [/earthquake\.usgs\.gov\/.*summary\//, { features: [] }],
   [/services\.swpc\.noaa\.gov\/products\/noaa-scales/, scales],
@@ -63,11 +64,12 @@ const MOCKS = [
   [/raw\.githubusercontent\.com\/.*\/news-data\/local\//, { v: 1, places: {} }],
   [/raw\.githubusercontent\.com\/.*\/news-data\/history\.json/, history],
   [/eonet\.gsfc\.nasa\.gov\/api\/v3\/events/, { events: [] }],
+  [/commons\.wikimedia\.org\/w\/api\.php/, { query: { geosearch: [] } }],
   [/api\.weather\.gov\/alerts\/active/, { features: [] }],
   [/api\.rainviewer\.com\/public\/weather-maps\.json/, radar],
   [/cdn\.jsdelivr\.net\/npm\/world-atlas@/, topo],
 ];
-const IMAGE_HOSTS = /(cdn\.jsdelivr\.net\/npm\/three-globe@|gibs\.earthdata\.nasa\.gov|nowcoast\.noaa\.gov|tilecache\.rainviewer\.com)/;
+const IMAGE_HOSTS = /(cdn\.jsdelivr\.net\/npm\/three-globe@|gibs\.earthdata\.nasa\.gov|nowcoast\.noaa\.gov|tilecache\.rainviewer\.com|server\.arcgisonline\.com\/ArcGIS\/rest\/services\/|tiles\.maps\.eox\.at)/;
 
 // ---------- run ----------
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -82,6 +84,7 @@ await page.route('**/*', async route => {
   if (url.startsWith(BASE)) return route.continue();
   const three = /cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\/(.+)$/.exec(url);
   if (three) return route.fulfill({ contentType: 'text/javascript', body: await readFile(join(THREE_DIR, three[1])) });
+  if (/youtube\.com\/embed\//.test(url)) return route.fulfill({ contentType: 'text/html', body: '' }); // the media window opens with an event card
   if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return route.fulfill({ contentType: 'text/css', body: '' });
   if (IMAGE_HOSTS.test(url)) return route.fulfill({ contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } });
   const m = MOCKS.find(([re]) => re.test(url));
@@ -142,6 +145,19 @@ try {
     const before = r.d; await page.evaluate(() => window.__wg.zoomBy(0.5));
     await page.waitForFunction(b => Math.hypot(...window.__wg.camPos()) < b - 0.3, before, { timeout: 15000 }).catch(() => {});
     const after = await page.evaluate(() => Math.hypot(...window.__wg.camPos())); if (!(after < before)) fail(`zoomBy did not zoom in (${before} -> ${after})`);
+  });
+  await check('street-level tiles and markers', async () => {
+    await page.evaluate(() => window.__wg.flyTo(48.8584, 2.2945, 1.0006, 300)); // about 4 km above the Eiffel Tower
+    await page.waitForFunction(() => window.__wg.hi.ok > 20 && window.__wg.hi.z >= 15, null, { timeout: 30000 })
+      .catch(async () => fail(JSON.stringify(await page.evaluate(() => ({ ok: window.__wg.hi.ok, err: window.__wg.hi.err, z: window.__wg.hi.z, d: Math.hypot(...window.__wg.camPos()) })))));
+    const c = await page.evaluate(() => window.__wg.pick(innerWidth / 2, innerHeight / 2));
+    if (!c || Math.abs(c.lat - 48.8584) > 0.01 || Math.abs(c.lon - 2.2945) > 0.01) fail('pick at centre ' + JSON.stringify(c));
+    const m = await page.evaluate(() => window.__wg.lift.m); if (!(m < 0.05)) fail('markers not lowered: ' + m);
+  });
+  await check('event card shows its exact position and footprint', async () => {
+    await page.evaluate(() => window.__wg.showFeature(window.__wg.data.gdacsData[0]));
+    await page.waitForSelector('#popup .pp-loc [data-dive]', { timeout: 5000 });
+    const t = await page.textContent('#popup .pp-loc'); if (!/36\.0000°N, 140\.0000°E/.test(t) || !/Exact position/.test(t)) fail(t);
   });
   await check('pure helpers', async () => {
     const r = await page.evaluate(() => {

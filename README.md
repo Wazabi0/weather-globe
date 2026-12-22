@@ -19,7 +19,7 @@ You can also just double-click `index.html`; everything works except that some b
 
 ## Controls
 
-- Drag to rotate. Scroll, pinch or press + and - to zoom: each wheel notch goes about a quarter of the way in, toward the point under the pointer. Double-click to go about three times closer.
+- Drag to rotate. Scroll, pinch or press + and - to zoom: each wheel notch goes about a quarter of the way in, toward the point under the pointer. Double-click to go about three times closer. You can zoom from the whole planet down to about 3 km above the ground, where single streets and buildings show.
 - On phones and tablets, pinch to zoom and drag with two fingers to move around.
 - Click anywhere for local conditions, a 24 h forecast, nearby lightning and active alerts.
 - Capitals are marked with a gold star. Click a capital, city, state or province name to fly there and read its news.
@@ -43,6 +43,7 @@ You can also just double-click `index.html`; everything works except that some b
 | Sea surface temperature | NASA GHRSST MUR via GIBS | daily |
 | Earthquakes, wildfires, volcanoes | USGS, NASA EONET | minutes / daily |
 | Base map, city lights, borders | NASA Blue/Black Marble, Natural Earth | static |
+| High-resolution imagery, map labels, roads (when zoomed in) | Esri World Imagery and Esri reference maps, or Sentinel-2 cloudless 2023 by EOX (choose in Filters) | static, imagery dates vary by place |
 | Disaster alerts (red, orange, green) | GDACS (UN / European Commission) | minutes |
 | Conflict & attacks, world news events | Wikipedia "Current events" portal, placed using the linked articles' coordinates | as edited |
 | Disease outbreaks | WHO Disease Outbreak News | daily |
@@ -54,6 +55,12 @@ You can also just double-click `index.html`; everything works except that some b
 | Event media window | News channels' YouTube live streams, Launch Library webcasts, NASA GIBS (NOAA-21 and NOAA-20 VIIRS), USGS ShakeMap, Wikipedia, Wikimedia Commons, NASA SDO, ESA/NASA SOHO, NOAA SWPC | live / daily |
 
 The **Sources** tab in the app shows the live status of each feed, so if one is down or blocked you can see which and why. Data auto-refreshes every 10 minutes (↻ forces a refresh).
+
+## Zooming in: high-resolution imagery and exact event positions
+
+The base picture of the Earth is 4K, about 10 km a pixel. Below about 7,000 km up, satellite and aerial photo tiles fade in over it and get sharper as you zoom, picking the level that gives about one photo pixel per screen pixel, down to street level. Place names, districts and exact borders from Esri's reference map come with them (Layers, "Map labels"; "Roads" adds highways and streets). Clouds thin out below about 150 km so the ground shows, and the Natural Earth borders, which are kilometres off close up, hand over to the map's own.
+
+Event markers sit on the ground as you zoom in instead of hovering 70 km up, and markers that share a spot (several reports from one city) spread apart only when zoomed out, so close up each one is on its true position. Every event card now shows its coordinates, the nearest town and how exact the position is: **Exact** (quake epicentres, volcanoes, launch pads, storm centres), **City or site**, or **Approximate** (region or country), with a **Zoom to spot** button that flies down to it. Wikipedia reports that could only be placed at a country are moved to the city their text names once the places data has loaded (it loads the first time you zoom in). Clicking a GDACS disaster also draws the outline GDACS publishes for it: a flood's extent, a cyclone's track and wind areas, or a quake's shaking area.
 
 ## Global threat assessment
 
@@ -109,11 +116,11 @@ The pop-out window has no web address of its own, and YouTube's player will not 
 
 ## Tests
 
-`tests/smoke.mjs` loads the page in headless Chromium with every live feed replaced by a small fixture and checks that it starts, scores the threat level, shows the ticker, and logs no errors. It runs on pull requests (`.github/workflows/smoke.yml`). To run it yourself: `npm i --no-save playwright three@0.160.0 && npx playwright install chromium && node tests/smoke.mjs`.
+`tests/smoke.mjs` loads the page in headless Chromium with every live feed replaced by a small fixture and checks that it starts, scores the threat level, shows the ticker, loads street-level tiles in the right place, shows an event's exact position, and logs no errors. It runs on pull requests (`.github/workflows/smoke.yml`). To run it yourself: `npm i --no-save playwright three@0.160.0 && npx playwright install chromium && node tests/smoke.mjs`.
 
 ## Credits and licences
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Places from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Borders and country names from Natural Earth (public domain). Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS/Worldview, EONET, SDO), ESA/NASA SOHO, NOAA (GMGSI, SWPC, NWS) and USGS. Disaster alerts from GDACS, outbreak reports from WHO. World events text from Wikipedia (CC BY-SA 4.0). UK travel advice contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Radar from RainViewer. Lightning data © Blitzortung.org contributors, for non-commercial use. Launches from The Space Devs Launch Library 2. News headlines and photos belong to their publishers and link back to the original articles. Outlet bias, factual-reporting and credibility ratings from Media Bias/Fact Check.
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Places from [GeoNames](https://www.geonames.org/) (CC BY 4.0). Borders and country names from Natural Earth (public domain). Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS/Worldview, EONET, SDO), ESA/NASA SOHO, NOAA (GMGSI, SWPC, NWS) and USGS. Close-up imagery from Esri World Imagery (sources: Esri, Maxar, Earthstar Geographics and the GIS User Community), labels and roads from Esri reference maps; or Sentinel-2 cloudless by [EOX IT Services GmbH](https://s2maps.eu) (CC BY-NC-SA 4.0, contains modified Copernicus Sentinel data). Disaster alerts from GDACS, outbreak reports from WHO. World events text from Wikipedia (CC BY-SA 4.0). UK travel advice contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Radar from RainViewer. Lightning data © Blitzortung.org contributors, for non-commercial use. Launches from The Space Devs Launch Library 2. News headlines and photos belong to their publishers and link back to the original articles. Outlet bias, factual-reporting and credibility ratings from Media Bias/Fact Check.
 
 ## Notes
 
