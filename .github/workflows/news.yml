@@ -1,6 +1,8 @@
 # Collects regional headlines every 15 minutes for the globe's breaking news ticker
 # and publishes them as news.json, plus local news for cities and regions in local/,
-# on the news-data branch (see scripts/build-news.mjs).
+# on the news-data branch (see scripts/build-news.mjs). The same rounds collect the
+# live streams that the event media window offers as live views, in live.json
+# (scripts/build-live.mjs).
 #
 # GitHub drops frequent cron runs when it is busy (in late November 2026 the 15-minute
 # schedule fired only every 6 to 9 hours), so one run now loops for about two hours,
@@ -14,7 +16,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/build-news.mjs', 'data/local-queries.json', '.github/workflows/news.yml']
+    paths: ['scripts/build-news.mjs', 'scripts/build-live.mjs', 'data/local-queries.json', '.github/workflows/news.yml']
 
 permissions:
   contents: write
@@ -51,6 +53,7 @@ jobs:
           LOCAL_PREV: prev/local
           NEWS_PREV: prev/news.json
           HISTORY_PREV: prev/history.json
+          LIVE_PREV: prev/live.json
         run: |
           publish() {
             ( cd out
@@ -58,13 +61,19 @@ jobs:
               git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Headlines $(date -u +%Y-%m-%dT%H:%MZ)"
               git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" news-data )
           }
+          # live streams are extra: a round where they fail publishes the last ones again with the news
+          live() {
+            node scripts/build-live.mjs out/live.json && return
+            echo "Live streams failed; the last ones are kept"
+            cp prev/live.json out/ 2>/dev/null || true
+          }
           end=$(( $(date +%s) + 120*60 ))
           while :; do
             s=$(date +%s)
             rm -rf out
-            if node scripts/build-news.mjs out/news.json && publish; then
+            if node scripts/build-news.mjs out/news.json && live && publish; then
               # this round's output is the next round's previous data
-              rm -rf prev && mkdir -p prev && cp -r out/news.json out/history.json out/local prev/ 2>/dev/null || true
+              rm -rf prev && mkdir -p prev && cp -r out/news.json out/history.json out/live.json out/local prev/ 2>/dev/null || true
             else
               echo "Round failed; the published news is kept"
             fi

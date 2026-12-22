@@ -345,6 +345,7 @@ mark.lb-neutral{background:rgba(201,210,230,.16)}mark.lb-fighters{background:rgb
 .poster b{font-size:13.5px}
 .poster small{color:#c7d1e8;font-size:11px}
 .poster.lp{cursor:default;background-size:cover;background-position:center}
+a.poster{text-decoration:none}
 .poster .cd{font-size:26px;font-weight:700;letter-spacing:.3px;font-variant-numeric:tabular-nums;text-shadow:0 2px 10px #000}
 .pip-c{display:flex;gap:5px;padding:7px 8px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line)}
 .pip-c:empty{display:none}
@@ -352,6 +353,23 @@ mark.lb-neutral{background:rgba(201,210,230,.16)}mark.lb-fighters{background:rgb
 .pip-c button,.pip-c a{flex:none;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font-size:11px;line-height:16px;white-space:nowrap;cursor:pointer;text-decoration:none}
 .pip-c button:hover,.pip-c a:hover{border-color:var(--accent)}
 .pip-c .on{background:rgba(92,200,255,.2);border-color:var(--accent)}
+.pip-c .lv:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff3b4f;margin-right:5px;vertical-align:1px;box-shadow:0 0 6px #ff3b4f}
+.pip-c .sep{flex:none;width:1px;margin:2px 1px;background:var(--line)}
+.pip-tabs [data-ptab="live"] small{background:#ff3b4f;color:#fff}
+.geo{position:absolute;inset:0;background:#05070d;cursor:pointer;outline:none;user-select:none;-webkit-user-select:none}
+.geo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.geo .fr img{opacity:0}
+.geo .fr img.on{opacity:1}
+.geo img[hidden]{display:none}
+.geo .tag{position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.62);font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.geo .tag.r{left:auto;right:6px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.geo.paused .tag:not(.r):before{content:"❚❚ "}
+.geo .mk{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #ffd25c;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.45),0 0 10px rgba(255,210,92,.7);pointer-events:none}
+.geo .bar{position:absolute;left:0;bottom:0;height:3px;background:#ff3b4f;pointer-events:none}
+.geo:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.evl .t .lvb{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#fff;background:#ff3b4f;border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}
+.pp-media .lvd{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3b4f;margin-right:6px;vertical-align:1px;box-shadow:0 0 6px #ff3b4f;animation:blink 1.4s infinite}
+@media (prefers-reduced-motion:reduce){.pp-media .lvd{animation:none}}
 .crawl{display:flex;align-items:stretch;height:26px;flex:none;background:rgba(0,0,0,.5);border-top:1px solid var(--line);cursor:pointer;overflow:hidden}
 .crawl b{flex:none;display:flex;align-items:center;padding:0 9px;background:#ff3b4f;color:#fff;font-size:9.5px;letter-spacing:.8px;text-transform:uppercase}
 .crawl div{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 14px),transparent)}
@@ -626,6 +644,7 @@ const SOURCES = {
   headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job. Outlet lean, factual-reporting and credibility ratings from Media Bias/Fact Check'],
   places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in'],
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
+  live: ['Live views of events', 'YouTube live streams of 45 news channels, storm chasers and volcano and aurora cameras, listed every 15 minutes by this site\'s GitHub Actions job and matched to events; satellite loops from GOES (NOAA) and Himawari (JMA) through NASA GIBS, and from Meteosat (© EUMETSAT)'],
 };
 const status = {};
 // okAt remembers the last success, so a feed that is reloading or failed once still counts (its data is still shown)
@@ -2387,6 +2406,7 @@ function refreshThreats(force = false) {
   const ps = ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo'].map(k => feed(k, loadThreatFeed[k], force));
   if (S.layers.launches) ps.push(feed('launches', loadLaunches, force));
   if (S.layers.headlines) ps.push(feed('headlines', loadHeadlines, force));
+  if (S.layers.media) ps.push(feed('live', loadLive, force));
   return ps;
 }
 
@@ -2515,7 +2535,7 @@ function renderThreats() {
   return h;
 }
 function topList() {
-  return '<h4>Top events of interest</h4>' + (threatTop.length ? `<div class="evl">${threatTop.map((e, i) => { const l = levelOf(e.sev); return `<button data-ev="${i}" style="--c:${l[2]}"><span class="t">${esc(e.title)}</span><span class="sv">${l[1]}</span><small>${esc(e.meta)}</small></button>`; }).join('')}</div>` : '<div class="note">No events loaded yet.</div>');
+  return '<h4>Top events of interest</h4>' + (threatTop.length ? `<div class="evl">${threatTop.map((e, i) => { const l = levelOf(e.sev), lv = S.layers.media ? liveFor(mediaEv(e)).length : 0; return `<button data-ev="${i}" style="--c:${l[2]}"><span class="t">${lv ? `<em class="lvb" title="${lv > 1 ? lv + ' live streams' : 'A live stream'} of this event: open it to watch">Live</em>` : ''}${esc(e.title)}</span><span class="sv">${l[1]}</span><small>${esc(e.meta)}</small></button>`; }).join('')}</div>` : '<div class="note">No events loaded yet.</div>');
 }
 function openEvent(e) {
   if (!e) return;
@@ -3447,6 +3467,7 @@ function getPlaces() {
     PLACES = buildPlaces(P); PLACE_IDX = null;
     if (newsData) tagPlaces(newsData.items);
     cityLabelsDirty = true; updateNews(true); refineWikiPlaces();
+    if (liveData) { scheduleThreat(); liveRefresh(true); } // titles that name a place far from the event
     setStatus('places', 'ok', `${pl(P.cities.length, 'city', 'cities')} and ${pl(P.regions.length, 'state or province', 'states and provinces')}`);
     return PLACES;
   })().catch(e => { placesP = null; placesFailT = Date.now(); setStatus('places', 'error', e.message); throw e; }));
@@ -3938,12 +3959,13 @@ function spark(h) {
 
 /* =====================================================================
    Event media window (picture in picture)
-   Clicking an event opens a small window beside the globe: live TV news
-   for that part of the world (a launch's own webcast, or the Sun for space
-   weather), NASA satellite views from before and after, photos (news
-   pictures, Wikipedia, Wikimedia Commons near the spot, the USGS ShakeMap)
-   and the headlines that mention the event. Chrome and Edge can pop it out
-   into a window that stays on top of other apps.
+   Clicking an event opens a small window beside the globe: live streams of
+   the event itself and satellite loops of the last two hours when there
+   are any, live TV news for that part of the world (a launch's own webcast,
+   or the Sun for space weather), NASA satellite views from before and
+   after, photos (news pictures, Wikipedia, Wikimedia Commons near the spot,
+   the USGS ShakeMap) and the headlines that mention the event. Chrome and
+   Edge can pop it out into a window that stays on top of other apps.
    ===================================================================== */
 const TV = { // news channels whose YouTube live stream other sites may embed (checked November 2026)
   aje: ['Al Jazeera', 'UCNye-wNBqNL5ZzHSJj3l8Bg'], dw: ['DW News', 'UCknLrEdhRCp1aegoMqRaCZg'], f24: ['France 24', 'UCQfwfsi5VrQ8yKZ-UWmAEFg'],
@@ -4003,12 +4025,157 @@ pip.innerHTML = `<div class="pip-h"><div class="pip-t"><b></b><small></small></d
   <div class="crawl" title="Headlines about this event: click for the list"><b>Latest</b><div><span></span></div></div>`;
 document.body.append(pip);
 const pq = s => pip.querySelector(s), pane = k => pip.querySelector(`.pv[data-pane="${k}"]`), ptab = k => pip.querySelector(`[data-ptab="${k}"]`);
-const M = { ev: null, key: '', I: null, tab: 'live', pf: 'all', region: 'WORLD', live: null, pick: null, pickFor: '', sound: false, allTv: false, news: [], photos: null, busy: 0, pi: 0, sat: null, vids: null, pos: null, big: false, hover: false, facts: '', req: 0, tvPrefs: {} };
+const M = { ev: null, key: '', I: null, tab: 'live', pf: 'all', region: 'WORLD', live: null, pick: null, pickFor: '', sound: false, allTv: false, news: [], lv: [], geo: null, photos: null, busy: 0, pi: 0, sat: null, vids: null, pos: null, big: false, hover: false, facts: '', req: 0, tvPrefs: {} };
 try { const p = JSON.parse(localStorage.getItem('wg-tv') || '{}'); if (p && typeof p === 'object') M.tvPrefs = p; } catch {}
 try { const s = JSON.parse(localStorage.getItem('wg-pip') || 'null'); if (s) { M.pos = Array.isArray(s.pos) && s.pos.every(isFinite) ? s.pos : null; M.big = !!s.big; } } catch {}
 const savePip = () => { try { localStorage.setItem('wg-pip', JSON.stringify({ pos: M.pos, big: M.big })); } catch {} };
 let pipWin = null;
 const evKey = e => e.kind + ':' + (e.id || e.url || e.link || e.title || e.name || e.text || '') + ':' + (e.lat ?? '') + ',' + (e.lon ?? '');
+
+/* ---------- Live views: an event's own live streams ---------- */
+// The news collector lists what 45 news channels, storm chasers and volcano and aurora cameras are streaming on
+// YouTube right now (live.json on the news-data branch, from scripts/build-live.mjs). Streams whose titles name
+// an event come first in its Live tab, and the event gets a LIVE mark in the top events. The list can lag behind,
+// so YouTube's player has the last word: when it says a stream is over, the mark goes and the next view comes up.
+const liveUrl = repo => `https://raw.githubusercontent.com/${repo}/news-data/live.json?t=${Math.floor(Date.now() / 300e3)}`;
+let liveData = null;
+const liveHits = new Map(); // each event's streams, worked out once per load
+const told = new Map(); // what the player said about a stream: 'over', or 'x' when it may play only on YouTube
+MIN_GAP.live = 5;
+const capsFix = t => t.replace(/(^|[^\p{L}])(\p{Lu})(\p{Lu}{3,})(?![\p{L}])/gu, (m, p, a, b) => p + a + b.toLowerCase()); // "JAPAN EARTHQUAKE" names Japan
+async function loadLive() {
+  setStatus('live', 'loading');
+  let D;
+  try { D = await fetchJSON(liveUrl(NEWS_REPO), {}, 20000); }
+  catch (e) { if (NEWS_REPO === NEWS_HOME) throw e; D = await fetchJSON(liveUrl(NEWS_HOME), {}, 20000); }
+  if (!Array.isArray(D?.items) || !Array.isArray(D.channels)) throw new Error('unexpected live.json format');
+  if (!GAZ) gazetteer();
+  const now = Date.now(), at = Date.parse(D.generated) || now, items = [];
+  for (const it of D.items) {
+    if (!/^[\w-]{11}$/.test(it?.v) || typeof it.t !== 'string' || !(it.p > 0)) continue;
+    if (now - at > 3 * 3600e3 && now - it.p * 1e3 < 72 * 3600e3) continue; // the list is hours old: news streams have probably ended, cameras run on
+    const ch = D.channels[it.c] || {}, cs = [...placesIn(capsFix(it.t)).cs];
+    items.push({ v: it.v, t: it.t, p: it.p, ch: String(ch.name || 'YouTube'), x: !!it.x, f: fold(it.t).replace(/\bin (?:a )?landslide\b|\blandslide (?:win|victory|defeat|vote|election)\b/gi, ''), // votes, not hillsides
+      g: fold(typeof it.d === 'string' ? it.d : ''), w: telling(it.t), cs: !cs.length && ch.us ? [USA] : cs });
+  }
+  liveData = { at, items }; liveHits.clear();
+  setStatus('live', 'ok', `${pl(items.length, 'live stream')} from ${D.channels.filter(c => c.ok).length} of ${D.channels.length} channels, collected ${ago(at)}`);
+  liveRefresh();
+}
+function liveRefresh(places) { // new streams show up in an open window; one you chose, or that is playing, stays
+  if (pip.hidden || !M.ev) return;
+  M.lv = liveFor(M.ev, M.I); liveTab(); setCounts();
+  if (places && M.pickFor !== M.key && M.ev.kind !== 'launch' && M.live?.startsWith('v:') && !M.lv.some(v => 'v:' + v.v === M.live)) M.live = null; // the place names show it is about somewhere else
+  if (M.tab === 'live') { if (M.pickFor !== M.key && !M.live?.startsWith('v:')) renderLive(); renderChips(); }
+}
+
+/* Which streams show an event? Their titles say what they are about, so an event's names count most: its volcano, storm,
+   city, person or group. Next best is the same kind of event in the same country, with no place in the title that is far
+   from the event, or a few telling words in common. A wrong LIVE mark is worse than a missing one. */
+const USA = 'United States of America';
+const AURORA_RE = /aurora|northern lights|southern lights|geomagnetic|solar (?:storm|flare)|space weather/i;
+const FIGHT_RE = /attack|strikes?\b|missile|drone|shelling|clash|gunm[ae]n|bomb|offensive|invasion|hostage|troops|fighting|\bwar (?:live|latest|updates?)\b/i; // about fighting, not one that mentions a war
+const VIEW_RE = /\b(?:views?|skyline|(?:web)?cams?|cameras?|scene|aftermath)\b/i; // a look at the place itself
+const HAZARD = { quake: /quake|tsunami/i, volcano: /volcan|erupt|\blava\b/i, flood: /flood|landslide|mudslide/i, tropical: /cyclone|typhoon|hurricane|tropical storm/i, tornado: /tornado/i, winter: /winter storm|winter weather|snow ?storm|heavy snow|blizzard|ice storm|nor.?easter/i, fire: /wild ?fire|bush ?fire|forest fire/i, heat: /heat ?wave|extreme heat/i,
+  tstorm: /severe (?:weather|storm)|thunderstorm|tornado|derecho|\bhail\b|storm chase/i, wind: /high winds?|wind ?storm|damaging winds?/i };
+const NATURAL = ['quake', 'volcano', 'flood', 'tropical', 'tornado', 'winter', 'fire', 'heat'];
+const alertHazard = e => HAZARD[/tsunami/i.test(e) ? 'quake' : /ashfall|volcano/i.test(e) ? 'volcano' : alertCat(e)] || (/\bwind/i.test(e) ? HAZARD.wind : null);
+const US_PARTS = [[/north ?east|new england|nor.?easter/i, 'ME NH VT MA RI CT NY NJ PA'], [/mid ?west|great lakes/i, 'OH MI IN IL WI MN IA MO ND SD NE KS'], [/\bgulf\b/i, 'TX LA MS AL FL'], [/\bplains\b/i, 'TX OK KS NE SD ND CO WY MT NM'], [/south ?east|carolinas/i, 'NC SC GA FL AL TN MS VA'], [/north ?west/i, 'WA OR ID'], [/\bthe south\b|deep south/i, 'TX OK AR LA MS AL GA FL TN KY NC SC VA']]; // storm channels name these more often than states
+const root = w => w.length < 4 ? w : w.replace(/ies$/, 'y').replace(/(ch|sh|x|ss|z)es$/, '$1').replace(/([^s])s$/, '$1').replace(/(?:ing|ed)$/, m => w.length > 5 ? '' : m); // strikes and strike, killed and kill
+const COMMON = new Set(('people killed dead death dies died injured injuries wounded police government president minister prime official state states country countries nation national world announces least near city man men woman women former leader attack hour night morning today tonight group member public security '
+  + 'three four five six seven eight nine ten dozen hundred hundreds thousand thousands million billion start begins end held hold make take call find found among between accused '
+  + 'january february march april june july august september october november december monday tuesday wednesday thursday friday saturday sunday').split(' ').map(root)); // words that don't tie a stream to an event
+const telling = t => new Set(fold(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !STOP.has(w) && w.length > 2 && !/^20\d\d$/.test(w)).map(root).filter(w => !COMMON.has(w)));
+const AREA_WORD = /\s+(?:Strip|Oblast|Province|State|Governorate|Region|District|Department|Prefecture|Raion)$/; // "Gaza Strip" is Gaza in a title
+function mediaEv(e) { return e.kind === 'storm' ? { ...(e.ref || e), kind: 'storm' } : e.ref ? { ...e.ref, kind: e.ref.kind || e.kind } : e; } // a top event as its card sees it
+function liveFor(ev, I) { // an event's live streams, best first
+  if (!liveData || !ev || ev.kind === 'launch') return []; // a launch has its own webcasts
+  const kind = ev.kind === 'gdacs' ? ev.type : ev.kind, volcano = kind === 'volcano' || kind === 'VO', W = kind === 'wiki' ? telling(ev.text) : null;
+  const key = evKey(ev) + (COUNTRIES ? '|c' : '') + (PLACES ? '|p' : '');
+  if (liveHits.has(key)) return liveHits.get(key);
+  I ||= mediaInfo(ev);
+  const B = '(^|[^\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
+  const names = I.names.flatMap(([s, re]) => { // titles lose their accents here, and some are in capitals; "Nyala, Sudan" is Nyala in a title
+    const b = s.split(',')[0].replace(AREA_WORD, '').trim();
+    return (b !== s && b.length > 3 && !COUNTRIES?.byName.get(norm(b)) ? [s, b] : [s]).map(x => { const f = reEsc(fold(x)); return [new RegExp(B + f + E, re.flags), new RegExp(B + f.toUpperCase() + E, 'u')]; });
+  });
+  const sure = volcano && (I.names[0]?.[0].length > 6 || I.names[0]?.[0].includes(' ')); // a volcano's name needs no "volcano" beside it, unless it is short
+  const home = (ev.lat != null && COUNTRIES && countryAt(COUNTRIES, ev.lat, ev.lon)?.name) || [...I.cs][0], rg = PLACES && ev.lat != null ? regionAt(ev.lat, ev.lon, home) : null;
+  const st = kind === 'nws' ? /,\s*([A-Z]{2})\b/.exec(ev.area || '')?.[1] : rg?.cc === 'US' ? rg.key.slice(3) : null, wide = ev.ptype === 'country', reach = /^(?:FL|DR|WF)$/.test(kind) ? 600 : 250; // km
+  const near = it => { // the title names a place close to the event, or none more exact than the country
+    const parts = st ? US_PARTS.filter(p => p[0].test(it.f)) : [];
+    if (parts.length) return parts.some(p => p[1].includes(st));
+    if (!PLACES) { wantPlaces(); return true; } // better once the place names are here
+    if (!PLACE_IDX) PLACE_IDX = placeIndex();
+    it.pl ||= placesInText(capsFix(it.t), new Set(it.cs));
+    return wide || ev.lat == null || !it.pl.length || it.pl.some(p => (rg && (p === rg || p.region === rg)) || (!(rg && p.radius && reach < 300) && gcDist(p.lat, p.lon, ev.lat, ev.lon) < Math.max(reach, p.radius || 0))); // another state is elsewhere
+  };
+  const iceland = home === 'Iceland'; // "Volcanic eruption in Iceland" can only be this one; elsewhere another volcano in the same country is another event
+  const topic = kind === 'nws' ? alertHazard(ev.event || '') : I.topic, mag = kind === 'quake' ? +ev.mag : kind === 'EQ' ? parseFloat(/(\d+(?:\.\d+)?)\s*M/.exec(ev.sevText)?.[1]) : NaN;
+  let haz = [], ofLand, ofNames; // for a news event: the kind of disaster, its words for countries and its names
+  if (W) {
+    if (/^(?:disaster|health)$/.test(ev.cat)) haz = NATURAL.filter(k => HAZARD[k].test(ev.text));
+    ofLand = new Set(); for (const m of fold(ev.text).matchAll(GAZ_RE)) for (const w of telling(m[2])) ofLand.add(w);
+    ofNames = telling(I.names.map(n => n[0]).join(' '));
+  }
+  const now = Date.now() / 1e3, shake = I.start && /^(?:quake|EQ|TS)$/.test(kind), out = [];
+  for (const it of liveData.items) {
+    if (told.get(it.v) === 'over' || /,\s*(?:and\s+)?more\W*$/i.test(it.f)) continue; // it has ended, or it is a show about everything
+    const T = it.f, n = names.findIndex(([re, up]) => re.test(T) || up.test(T)), cc = it.cs.filter(c => I.cs.has(c)), elsewhere = it.cs.length && I.cs.size && !cc.length;
+    const named = n >= 0 && (!elsewhere || kind === 'storm' || kind === 'TC'), inT = !!topic?.test(T), about = inT || (!!it.g && !!topic?.test(it.g));
+    let ok = false, same = 0;
+    if (kind === 'space') ok = AURORA_RE.test(T);
+    else if (W) { // telling words the title shares with the news, beside countries (and names, when those match already)
+      for (const w of it.w) if (W.has(w) && !ofLand.has(w) && !(named && ofNames.has(w))) same++;
+      const scene = ev.cat === 'conflict' ? FIGHT_RE.test(T) : !haz.length && /^(?:disaster|health)$/.test(ev.cat) && inT, hz = haz.some(k => HAZARD[k].test(T) && (k !== 'volcano' || named || iceland));
+      ok = named ? same > 0 || scene || hz || VIEW_RE.test(T) : (cc.includes(home) || cc.length > 1) && (same > 1 || (same > 0 && scene) || hz) && near(it);
+      if (now - it.p > 96 * 3600) ok &&= named && (hz || VIEW_RE.test(T)); // a camera that has run for days shows a place, not the news
+    } else if (kind === 'nws') ok = inT && (named || (cc.length > 0 && near(it)));
+    else if (volcano) ok = named ? about || (sure && n === 0) : iceland && HAZARD.volcano.test(T) && cc.length > 0;
+    else if (/^(?:storm|TC|fire)$/.test(kind)) ok = named && about; // must be named
+    else if (kind === 'who') ok = named || (cc.length > 0 && /outbreak|epidemic|virus|disease/i.test(T));
+    else if (shake && it.p * 1e3 < +I.start - 3600e3) ok = named && VIEW_RE.test(T); // from before the quake: only a camera on the spot
+    else ok = named ? about || VIEW_RE.test(T) : (kind === 'WF' ? HAZARD.fire.test(T) : inT) && cc.length > 0 && !(mag < 5.5) && near(it); // quakes, floods, droughts, big fires; a small quake must be named
+    if (ok) out.push([(named ? 4 : 0) + (inT ? 3 : about ? 1 : 0) + (cc.length ? 2 : 0) + Math.min(same, 4) + (now - it.p < 12 * 3600 ? 1 : 0), it]);
+  }
+  out.sort((a, b) => b[0] - a[0] || b[1].p - a[1].p);
+  const hit = out.slice(0, 4).map(o => o[1]); liveHits.set(key, hit);
+  return hit;
+}
+function liveTitle(s) { // a stream's title without the channel's trimmings: "LIVE: Kanlaon volcano erupts | Reuters" is "Kanlaon volcano erupts"
+  let t = s.t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, ' ').replace(/\b24\/7\b|\b(?:in\s+)?(?:[48]K\s*)?(?:Ultra\s+)?HD\b|\b(?:in\s+)?[48]K\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^(?:watch\s+)?live(?:\s+(?:now|stream|coverage|updates?|view|cam))?\s*[:|–—-]+\s*/i, '');
+  t = t.replace(/\s*[|–—]\s*[^|–—]*$/, m => /live|news|\btv\b|stream/i.test(m) || m.toLowerCase().includes(s.ch.toLowerCase()) ? '' : m);
+  t = t.replace(/\s*[([]?\blive(?:\s+(?:stream|now|coverage))?[)\]]?\s*$/i, '').trim();
+  return titleCase(t) || s.ch;
+}
+/* YouTube's player answers questions by message: is this stream live, over, or not allowed to play here? */
+let ytTimer = 0;
+function askPlayer() { // until it answers
+  const f = pane('live').querySelector('iframe'); let n = 0; clearInterval(ytTimer);
+  ytTimer = setInterval(() => { if (!f.isConnected || f._yt || ++n > 60) clearInterval(ytTimer); else f.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*'); }, 500);
+}
+function onPlayer(e) {
+  const f = pane('live').querySelector('iframe');
+  if (!f || e.source !== f.contentWindow || typeof e.data !== 'string' || !M.live?.startsWith('v:')) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  const q = d?.info, v = M.live.slice(2), y = f._yt ||= {};
+  if (d?.event === 'onError') { if (q === 101 || q === 150) streamIs(v, 'x'); else if (q === 100) streamIs(v, 'over'); return; } // it may not play here, or it is gone
+  if (!q || typeof q !== 'object') return;
+  if (q.videoData) y.live = !!q.videoData.isLive;
+  if (q.duration > 0) y.dur = true;
+  if (y.live) { clearTimeout(y.t); y.t = 0; if (q.playerState === 0) streamIs(v, 'over'); } // it ended while you watched
+  else if (y.dur && !y.t) y.t = setTimeout(() => { if (!y.live && f.isConnected) streamIs(v, 'over'); }, 3000); // a recording has a length and is not live; a moment's wait, because the length can arrive first
+}
+addEventListener('message', onPlayer);
+function streamIs(v, what) {
+  if (told.get(v) === what || !M.ev || M.ev.kind === 'launch') return; // a launch's webcasts come from Launch Library, over or not
+  told.set(v, what); liveHits.clear(); scheduleThreat(); // the LIVE marks follow
+  if (pip.hidden || M.live !== 'v:' + v) return;
+  if (M.pickFor !== M.key) { M.lv = liveFor(M.ev, M.I); M.live = null; if (M.tab === 'live') renderLive(); } // the window chose it: on to the next view
+  else if (what === 'x') playLive(M.live); // you chose it: a link to it on YouTube
+  liveTab(); setCounts(); if (M.tab === 'live') renderChips();
+}
 
 function tvRegion(lat, lon) { // which news channels suit a spot: its region, with East and South-East Asia apart
   let c = COUNTRIES && countryAt(COUNTRIES, lat, lon);
@@ -4060,7 +4227,7 @@ function mediaInfo(ev) { // what to look for: topic words, names, countries, the
       else { I.topic = TOPIC.fire; I.span = 1.2; I.band = 'false'; I.need = true; const f = head.replace(/^(?:Wildfires?|Rx|Prescribed)\s*[-–:]?\s*/i, ''); if (/\bFire$/i.test(f) && f.split(' ').length <= 4) name(f, true); if (where) name(where); }
       break;
     }
-    case 'storm': I.topic = TOPIC.cyclone; I.need = true; I.span = 14; I.near = false; I.start = ev.track?.[0]?.t; if (ev.name) name(titleCase(ev.name)); break;
+    case 'storm': I.topic = TOPIC.cyclone; I.need = true; I.span = 14; I.near = false; I.start = ev.track?.[0]?.t; if (ev.name) name(titleCase(ev.name.replace(/[-_ ]?\d+$/, ''))); break; // GDACS names a storm MELISSA-25
     case 'wiki': {
       text = ev.text; I.topic = TOPIC[ev.cat] || null; I.start = ev.date;
       for (const t0 of ev.links || []) {
@@ -4136,8 +4303,9 @@ function mediaFacts(ev) { // what the crawl shows when no headline mentions the 
 
 /* ---------- opening, tabs and the crawl ---------- */
 function mediaButton(ev) { // every event card gets a button for the window; on a computer it also opens by itself
-  const label = ev.kind === 'launch' ? 'Webcast &amp; photos' : ev.kind === 'space' ? 'The Sun live &amp; aurora' : ev.kind === 'who' ? 'Live news &amp; photos' : 'Live, satellite &amp; photos';
-  popup.insertAdjacentHTML('beforeend', `<button class="mini pp-media" data-media>▶ ${label}</button>`);
+  const lv = S.layers.media ? liveFor(ev).length : 0; // it has a live stream of its own
+  const label = ev.kind === 'launch' ? 'Webcast &amp; photos' : ev.kind === 'space' ? (lv ? 'Live view &amp; the Sun' : 'The Sun live &amp; aurora') : ev.kind === 'who' ? (lv ? 'Live view &amp; photos' : 'Live news &amp; photos') : lv ? 'Live view, satellite &amp; photos' : 'Live, satellite &amp; photos';
+  popup.insertAdjacentHTML('beforeend', `<button class="mini pp-media" data-media>${lv ? '<i class="lvd"></i>' : '▶ '}${label}</button>`);
   popup._ev = ev;
   if (S.layers.media && !phone()) openMedia(ev);
 }
@@ -4147,12 +4315,13 @@ function openMedia(ev) {
   M.ev = ev; M.key = key;
   if (!same) {
     M.req++; M.I = mediaInfo(ev); M.news = relatedNews(M.I); M.photos = null; M.pi = 0; M.pf = 'all'; M.sat = null; M.vids = null; M.facts = mediaFacts(ev);
+    M.lv = liveFor(ev, M.I); geoFree(M.geo); M.geo = geoView(ev); if (M.live?.startsWith('sat:')) M.live = null; // the last event's satellite loop ends with it
     M.region = ev.lat != null ? tvRegion(ev.lat, ev.lon) : 'WORLD';
   }
   const [t, s] = mediaHead(ev);
   pq('.pip-t b').textContent = t; pq('.pip-t small').textContent = s; pq('.pip-t').title = `${t}\n${s}`;
   ptab('sat').hidden = !M.I.sat; if (M.tab === 'sat' && !M.I.sat) M.tab = 'live';
-  ptab('live').querySelector('span').textContent = ev.kind === 'space' ? 'Sun now' : ev.kind === 'launch' ? 'Webcast' : 'Live TV';
+  liveTab();
   pip.hidden = false; pip.classList.toggle('big', M.big); minPip(false);
   pq('[data-pip="out"]').hidden = !('documentPictureInPicture' in window) || phone();
   if (phone()) sheetAway();
@@ -4174,9 +4343,15 @@ function toggleMedia() {
   else if (M.ev) openMedia(M.ev);
   else toast('Click an event on the globe for its live news, satellite views and photos');
 }
+const liveNow = () => M.lv.filter(s => told.get(s.v) !== 'over').length; // the event's streams that are still on
 function setCounts() {
   const n = (k, v) => { ptab(k).querySelector('small').textContent = v ? v : ''; };
-  n('news', M.news.length); n('photos', M.photos?.length || '');
+  n('news', M.news.length); n('photos', M.photos?.length || ''); n('live', liveNow());
+}
+function liveTab() { // the Live tab says what it holds: the event's own streams or satellite loop, the Sun, a webcast or news TV
+  const n = liveNow(), k = M.ev.kind;
+  ptab('live').querySelector('span').textContent = k === 'space' ? (n ? 'Live' : 'Sun now') : k === 'launch' ? 'Webcast' : n || M.geo ? 'Live view' : 'Live TV';
+  ptab('live').title = n ? `${pl(n, 'live stream')} of this event` : '';
 }
 function showTab(k) {
   M.tab = k;
@@ -4192,10 +4367,12 @@ function renderCrawl() {
 }
 function renderChips() {
   const c = pq('.pip-c'), ev = M.ev; let h = '';
-  if (M.tab === 'live' && ev.kind === 'space') h = SUN.map((s, i) => `<button data-sun="${i}" class="${i === M.pi % SUN.length ? 'on' : ''}">${s[4]}</button>`).join('');
-  else if (M.tab === 'live') {
-    const list = liveList();
-    h = list.map(x => `<button data-live="${esc(x.k)}" class="${x.k === M.live ? 'on' : ''}" title="${esc(x.title || x.name + ' live')}">${x.vid ? '🚀 ' : ''}${esc(x.name)}</button>`).join('')
+  if (M.tab === 'live' && ev.kind === 'space') { // its own streams (aurora cams), then the Sun
+    const own = liveList().filter(x => x.ev);
+    h = own.map(liveChip).join('') + (own.length ? '<i class="sep"></i>' : '') + SUN.map((s, i) => `<button data-sun="${i}" class="${!M.live && i === M.pi % SUN.length ? 'on' : ''}">${s[4]}</button>`).join('');
+  } else if (M.tab === 'live') {
+    const list = liveList(), own = list.filter(x => x.ev || x.sat).length; // the event's own views, a line, then the news channels
+    h = list.map((x, i) => (own && i === own ? '<i class="sep"></i>' : '') + liveChip(x)).join('')
       + `<button data-tvall>${M.allTv ? 'Fewer' : 'More channels'}</button>` + (ev.kind === 'launch' && M.vids?.ext ? `<a href="${esc(M.vids.ext)}" target="_blank" rel="noopener">Official webcast ↗</a>` : '');
   } else if (M.tab === 'sat' && M.sat) {
     h = `<button data-band="true" class="${M.sat.band === 'true' ? 'on' : ''}" title="As your eye would see it">True colour</button><button data-band="false" class="${M.sat.band === 'false' ? 'on' : ''}" title="Shortwave infrared: water is dark blue, burn scars brown, plants green">Water &amp; burn scars</button>`
@@ -4210,40 +4387,55 @@ function renderChips() {
 }
 
 /* ---------- Live: news TV, a launch webcast, or the Sun ---------- */
-function liveList() { // the event's own streams, then news channels for its part of the world
-  const out = [];
-  for (const v of M.vids?.yt || []) out.push({ k: 'v:' + v.id, name: v.name, title: v.title, vid: v.id });
+function liveList() { // the event's own live streams and satellite loops, a launch's webcasts, then news channels for its part of the world
+  const out = [], seen = new Set();
+  for (const s of M.lv) {
+    const full = liveTitle(s), is = told.get(s.v); seen.add(s.v);
+    out.push({ k: 'v:' + s.v, name: clip(full, 36).replace(/[\s,;:–—-]+…$/, '…') + (is === 'over' ? ' (ended)' : ''), full: clip(full, 110), title: `${s.t}\n${s.ch} · ${is === 'over' ? 'ended' : 'on since ' + ago(s.p * 1e3)}`, vid: s.v, ch: s.ch, x: s.x || is === 'x', ev: true, over: is === 'over' });
+  }
+  for (const k of M.geo?.keys || []) out.push({ k: 'sat:' + k, name: GEO_VIEWS[k][0], title: `${M.geo.name}, the last two hours in a loop: ${GEO_VIEWS[k][1]}`, sat: k });
+  for (const v of M.vids?.yt || []) if (!seen.has(v.id)) out.push({ k: 'v:' + v.id, name: v.name, title: v.title, vid: v.id });
   const pref = M.tvPrefs[M.region], keys = M.allTv ? Object.keys(TV) : [...new Set([...(TV[pref] ? [pref] : []), ...(TV_FOR[M.region] || TV_FOR.WORLD), ...(TV[M.pick] ? [M.pick] : [])])];
   for (const k of keys) out.push({ k, name: TV[k][0] });
   return out;
 }
-function liveDefault() { // what the Live tab plays: your pick for this event, a launch's webcast, the channel you were watching, your usual channel for the region
+function liveChip(x) { return `<button data-live="${esc(x.k)}" class="${x.k === M.live ? 'on' : ''}${x.ev && !x.over ? ' lv' : ''}" title="${esc(x.title || x.name + ' live')}">${x.sat ? '🛰 ' : x.vid && !x.ev ? '🚀 ' : ''}${esc(x.name)}</button>`; }
+function liveDefault() { // what the Live tab plays: your pick for this event, a launch's webcast, the event's own stream, the channel you were watching, the event from above, your usual channel for the region
   const L = liveList(), has = k => k && L.some(x => x.k === k);
   if (M.pickFor === M.key && has(M.pick)) return M.pick;
   if (M.ev.kind === 'launch') return M.vids?.yt?.length ? 'v:' + M.vids.yt[0].id : null; // otherwise its countdown
+  const own = L.find(x => x.ev && !x.x && !x.over); if (own) return own.k; // one that may play only on YouTube waits for a click
   if (TV[M.pick]) return M.pick;
+  if (M.geo) return has(M.pick) ? M.pick : 'sat:' + M.geo.keys[0];
   return has(M.tvPrefs[M.region]) ? M.tvPrefs[M.region] : (TV_FOR[M.region] || TV_FOR.WORLD)[0];
 }
 function renderLive() {
   const el = pane('live'), ev = M.ev;
-  if (ev.kind === 'space') { M.live = null; ptab('live').classList.remove('rec'); renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; } // no stream is playing, so a pop-out must not restart the last one
+  if (ev.kind === 'space' && !(M.pickFor === M.key && M.pick?.startsWith('v:'))) { M.live = null; ptab('live').classList.remove('rec'); renderStage(el, SUN.map(s => ({ src: `${s[0]}?t=${Math.floor(Date.now() / 6e5)}`, cap: s[1], credit: s[2], href: s[3] })), 'sun'); return; } // the Sun unless you picked a stream; nothing plays, so a pop-out must not restart the last one
   const k = liveDefault();
   if (!k) { // a launch with no webcast to show here: its countdown
     el.innerHTML = launchPoster(!M.vids ? 'Looking for the webcast…' : M.vids.ext ? 'Its webcast plays on another site: the link is below' : 'No webcast listed yet. Live news channels are below');
     M.live = null; ptab('live').classList.remove('rec'); renderChips(); return;
   }
-  if (M.live === k && el.querySelector('iframe')) return; // already playing: switching tabs or events never restarts it
+  if (M.live === k && el.querySelector('iframe,.geo,a.poster')) return; // already playing: switching tabs or events never restarts it
   const x = liveList().find(i => i.k === k);
-  if (phone() && !M.sound) { el.innerHTML = `<button class="poster" data-play="${esc(k)}"><i>▶</i><b>Watch ${esc(x.name)}${x.vid ? '' : ' live'}</b><small>${x.vid ? 'The launch webcast' : 'Live news for ' + esc(REGION_NAMES[M.region.replace(/^S?EA$/, 'AS')] || 'the world')}</small></button>`; M.live = null; ptab('live').classList.remove('rec'); renderChips(); return; }
+  if (phone() && !M.sound && !x.sat && !x.x) { el.innerHTML = `<button class="poster" data-play="${esc(k)}"${ytThumb(x.vid)}><i>▶</i><b>${x.ev ? esc(x.full) : `Watch ${esc(x.name)}${x.vid ? '' : ' live'}`}</b><small>${x.ev ? `Live on ${esc(x.ch)}` : x.vid ? 'The launch webcast' : 'Live news for ' + esc(REGION_NAMES[M.region.replace(/^S?EA$/, 'AS')] || 'the world')}</small></button>`; M.live = null; ptab('live').classList.remove('rec'); renderChips(); return; }
   playLive(k);
 }
+const ytThumb = v => v ? ` style="background-image:linear-gradient(rgba(3,5,11,.3),rgba(3,5,11,.85)),url('https://i.ytimg.com/vi/${v}/hqdefault.jpg')"` : ''; // ids are 11 letters, digits, - or _
 function playLive(k, sound = M.sound) {
   const x = liveList().find(i => i.k === k); if (!x) return;
   M.live = k;
+  if (x.sat) { renderGeoLoop(pane('live'), x.sat); ptab('live').classList.add('rec'); renderChips(); return; }
+  if (x.x) { // the channel lets this stream play only on YouTube
+    pane('live').innerHTML = `<a class="poster" href="https://www.youtube.com/watch?v=${x.vid}" target="_blank" rel="noopener"${ytThumb(x.vid)}><i>▶</i><b>${esc(x.full || x.name)}</b><small>${esc(x.ch)} lets this stream play only on YouTube: watch it there ↗</small></a>`;
+    ptab('live').classList.remove('rec'); renderChips(); return;
+  }
   const src = pipWin ? `${new URL('tv.html', location.href).href}?${x.vid ? 'v=' + x.vid : 'channel=' + TV[k][1]}&mute=${sound ? 0 : 1}` // the pop-out window has no address for YouTube to check, so the player loads through tv.html
-    : x.vid ? ytSrc(x.vid, !sound) : ytSrc(`live_stream?channel=${TV[k][1]}`, !sound);
+    : x.vid ? ytSrc(x.vid, !sound) + (x.ev ? `&enablejsapi=1&origin=${encodeURIComponent(location.origin)}` : '') : ytSrc(`live_stream?channel=${TV[k][1]}`, !sound);
   pane('live').innerHTML = `<iframe src="${esc(src)}" title="${esc(x.name)}${x.vid ? ' webcast' : ' live'}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
   ptab('live').classList.add('rec');
+  if (x.ev) askPlayer(); // is it still live?
   renderChips();
 }
 function launchPoster(msg) {
@@ -4305,6 +4497,96 @@ function renderSat() {
   const sat = q('.sat'), setX = x => { s.x = clamp(x, 0, 100); sat.style.setProperty('--x', s.x + '%'); sat.setAttribute('aria-valuenow', Math.round(s.x)); };
   sat.addEventListener('pointerdown', e => { sat.setPointerCapture(e.pointerId); const r = sat.getBoundingClientRect(), mv = ev => setX((ev.clientX - r.left) / r.width * 100); mv(e); sat.onpointermove = mv; sat.onpointerup = sat.onpointercancel = () => { sat.onpointermove = null; }; });
   sat.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); setX(s.x + (e.key === 'ArrowLeft' ? -5 : 5)); } });
+}
+
+/* ---------- Satellite loops: an event from above over the last two hours ---------- */
+// Weather satellites that hang over one spot on the equator send a new picture every 10 or 15 minutes. NASA GIBS
+// has the GOES and Himawari ones, EUMETSAT the Meteosat ones (its layer names have a colon).
+const EUM = 'https://view.eumetsat.int/geoserver/';
+const GEO_SATS = [ // name, the longitude below it, km per pixel there (more when its pictures say less), credit, layers
+  ['GOES-West', -137, 2, 'NOAA / NASA', { color: 'GOES-West_ABI_GeoColor', ir: 'GOES-West_ABI_Band13_Clean_Infrared', heat: 'GOES-West_ABI_FireTemp' }],
+  ['GOES-East', -75.2, 2, 'NOAA / NASA', { color: 'GOES-East_ABI_GeoColor', ir: 'GOES-East_ABI_Band13_Clean_Infrared', heat: 'GOES-East_ABI_FireTemp' }],
+  ['Himawari', 140.7, 2.5, 'JMA / NASA', { day: 'Himawari_AHI_Band3_Red_Visible_1km', ir: 'Himawari_AHI_Band13_Clean_Infrared' }],
+  ['Meteosat', 0, 2, '© EUMETSAT ' + new Date().getFullYear(), { color: 'mtg_fd:rgb_geocolour', ir: 'mtg_fd:ir105_hrfi', heat: 'mtg_fd:rgb_firetemperature' }],
+  ['Meteosat', 45.5, 4.5, '© EUMETSAT ' + new Date().getFullYear(), { day: 'msg_iodc:rgb_natural', ir: 'msg_iodc:ir108' }],
+];
+const GEO_VIEWS = { color: ['Satellite', 'true colour by day, city lights by night'], day: ['Satellite', 'visible light, by day only'], heat: ['Fire heat', 'big fires glow red to white'], ir: ['Infrared', 'cold, high clouds stand out, day and night'] };
+const GEO_SPAN = { storm: 14, TC: 14, FL: 8, nws: 5, VO: 5, volcano: 5, WF: 5, fire: 5 }; // degrees of latitude in view
+function geoView(ev) { // storms, floods, volcanoes and fires can be watched from above
+  const t = ev.kind === 'wiki' && ev.cat === 'disaster' ? ev.text : '';
+  const kind = ev.kind === 'gdacs' ? ev.type : t ? (/volcan|erupt/i.test(t) ? 'VO' : /wildfire|bushfire|forest fire/i.test(t) ? 'WF' : /cyclone|typhoon|hurricane|\bstorm|tornado|blizzard/i.test(t) ? 'TC' : /flood|landslide|mudslide|heavy rain/i.test(t) ? 'FL' : '') : ev.kind;
+  const span = GEO_SPAN[kind]; if (!span || ev.lat == null) return null;
+  const s = GEO_SATS.map(s => [s, Math.cos(ev.lat * DEG) * Math.cos(wrapLon(ev.lon - s[1]) * DEG)]).filter(([, c]) => c > 0.35) // within 70° of the point below it; further out it looks along the ground
+    .sort(([a, c], [b, d]) => a[2] / (c - 0.15) - b[2] / (d - 0.15))[0]?.[0]; if (!s) return null; // the one with the sharpest view of the spot
+  const lat = clamp(ev.lat, -82 + span / 2, 82 - span / 2), dLon = Math.min(180, span * 8 / 9 / Math.max(0.15, Math.cos(lat * DEG))), lon = clamp(ev.lon, -180 + dLon, 180 - dLon), b = [lat - span / 2, lon - dLon, lat + span / 2, lon + dLon];
+  const keys = Object.keys(GEO_VIEWS).filter(k => s[4][k] && (k !== 'heat' || /^(?:WF|fire)$/.test(kind)) && (k !== 'day' || sunElevation(ev.lat, ev.lon, new Date()) > 8));
+  return { name: s[0], by: s[3], keys, v: Object.fromEntries(keys.map(k => [k, { L: s[4][k], fr: [], at: 0, busy: false }])), paused: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    bb: b.map(v => v.toFixed(3)).join(','), mx: (ev.lon - b[1]) / (b[3] - b[1]) * 100, my: (b[2] - ev.lat) / (b[2] - b[0]) * 100 };
+}
+async function geoGet(url) { const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r; }
+async function geoTimes(L) { // when a layer's latest pictures are from: up to eight over the last two hours, oldest first
+  const all = [], pick = [];
+  if (L.includes(':')) { // EUMETSAT gives a layer's last time and its rhythm in the layer's own capabilities
+    const m = /<Dimension name="time"[^>]*>[^<]*\/([^/<]+)\/PT(\d+)M\s*</.exec(await (await geoGet(`${EUM}${L.replace(':', '/')}/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities`)).text());
+    for (let i = 0; m && i < 14; i++) all.push(Date.parse(m[1]) - i * m[2] * 60e3);
+  } else { // GIBS lists the times it has between two others; asking up to the next five minutes gets past its half-hour cache
+    const end = Math.ceil(Date.now() / 3e5) * 3e5, iso = t => new Date(t).toISOString().slice(0, 19) + 'Z';
+    const x = await (await geoGet(`https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/${L}/default/1km/all/${iso(end - 4 * 3600e3)}--${iso(end)}.xml`)).text();
+    for (const part of (/<Domain>([^<]+)/.exec(x)?.[1] || '').split(',')) { const [a, b = a] = part.split('/').map(d => Date.parse(d)); for (let t = a; t <= b; t += 600e3) all.push(t); }
+    all.sort((a, b) => b - a);
+  }
+  for (const t of all) if (!pick.length || (pick.length < 8 && pick.at(-1) - t >= (pick.length > 1 ? 14 : 9) * 60e3 && pick[0] - t <= 135 * 60e3)) pick.push(t); // the last two (the newest may not be drawn yet), then every 20 minutes, or every 15 when that is the rhythm
+  return pick.reverse();
+}
+async function geoPic(g, L, t) { // one picture as a blob address, or '': GIBS answers with a black one (2.5 KB) for a time it can't draw yet, EUMETSAT with an XML error
+  const url = `${L.includes(':') ? WMS.replace(/^[^?]+/, EUM + 'wms') : WMS}&LAYERS=${L}&BBOX=${g.bb}&TIME=${isoMin(new Date(t))}&FORMAT=image/jpeg`;
+  for (const again of ['', '&r=1']) try { const b = await (await geoGet(url + again)).blob(); if (b.type.startsWith('image/') && b.size > 3000) return URL.createObjectURL(b); } catch {}
+  return '';
+}
+const geoDrop = f => { if (f.src) URL.revokeObjectURL(f.src); f.src = ''; f.im?.remove(); };
+const geoFree = g => { for (const k of g?.keys || []) g.v[k].fr.forEach(geoDrop); };
+async function geoLoad(g, v) { // fetches a view's pictures, newest first; the ones it has already stay
+  v.busy = true; v.at = Date.now();
+  try {
+    const ts = await geoTimes(v.L), had = new Map(v.fr.map(f => [f.t, f])), fr = ts.map(t => had.get(t) || { t, src: '' });
+    if (ts.length) { v.fr.filter(f => !fr.includes(f)).forEach(geoDrop); v.fr = fr; }
+    await Promise.all([...v.fr].reverse().map(async f => { f.src ||= await geoPic(g, v.L, f.t); if (M.geo !== g) geoDrop(f); }));
+  } catch (e) { console.warn('satellite loop', e); }
+  v.busy = false;
+}
+function renderGeoLoop(el, k) {
+  const g = M.geo, v = g.v[k];
+  el.innerHTML = `<div class="geo${g.paused ? ' paused' : ''}" tabindex="0" role="img" aria-label="Satellite pictures of this spot from the last two hours, in a loop: click to pause, arrow keys to step">
+    <div class="msg">Loading satellite pictures…</div><div class="fr"></div><img class="lb" alt="" hidden>
+    <i class="mk" style="left:${g.mx.toFixed(1)}%;top:${g.my.toFixed(1)}%"></i><span class="tag" hidden></span><span class="tag r">${esc(g.name)} · ${esc(g.by)}</span><i class="bar"></i></div>`;
+  const box = el.querySelector('.geo'), q = c => box.querySelector(c), msg = q('.msg'), tag = q('.tag'), fr = q('.fr');
+  imgTry(q('.lb'), [`${WMS}&LAYERS=Coastlines_15m,Reference_Labels_15m&BBOX=${g.bb}&FORMAT=image/png&TRANSPARENT=TRUE`, `${WMS}&LAYERS=Reference_Labels_15m&BBOX=${g.bb}&FORMAT=image/png&TRANSPARENT=TRUE`]);
+  let cur = null, wait = 0, stepped = false;
+  const pics = () => { // the ones ready to show, oldest first
+    for (const f of v.fr) if (f.src && f.im?.parentNode !== fr) { f.im = new Image(); f.im.alt = ''; f.im.decoding = 'sync'; f.im.src = f.src; fr.append(f.im); }
+    return v.fr.filter(f => f.src && f.im.complete && f.im.naturalWidth);
+  };
+  const show = (f, P) => {
+    cur?.im?.classList.remove('on'); cur = f; f.im.classList.add('on'); msg.hidden = true;
+    tag.hidden = false; tag.textContent = `${fmtTime(new Date(f.t))} · ${ago(f.t)}`; q('.bar').style.width = `${(P.indexOf(f) + 1) / P.length * 100}%`;
+  };
+  const step = d => { const P = pics(), i = P.indexOf(cur); if (P.length) show(P[i < 0 ? P.length - 1 : (i + d + P.length) % P.length], P); };
+  const tick = () => {
+    if (!box.isConnected || M.live !== 'sat:' + k || M.geo !== g) return; // another view or event took over
+    const P = pics(), last = P.at(-1), seen = M.tab === 'live' && !pip.classList.contains('min') && !(pipWin || window).document.hidden;
+    if (!P.length) { if (!v.busy) msg.textContent = 'The satellite pictures did not load. Trying again in a minute.'; }
+    else if (!P.includes(cur) || (g.paused && !stepped && cur !== last)) show(last, P); // the newest first
+    else if (!g.paused && seen && P.length > 1 && (cur !== last || ++wait > 2)) { wait = 0; step(1); } // a longer look at the newest
+    if (!v.busy && !g.paused && Date.now() - v.at > (P.length ? 10 : 1) * 60e3) geoLoad(g, v);
+    box.ownerDocument.defaultView.setTimeout(tick, 500); // the window it is in: a pop-out keeps moving while the globe's own tab is in the background
+  };
+  box.onclick = () => { stepped = true; g.paused = !g.paused; box.classList.toggle('paused', g.paused); };
+  box.onkeydown = e => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); box.onclick(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); stepped = g.paused = true; box.classList.add('paused'); step(e.key === 'ArrowLeft' ? -1 : 1); }
+  };
+  if (!v.busy && (!v.fr.some(f => f.src) || Date.now() - v.at > 600e3)) geoLoad(g, v); // pictures from the last ten minutes are kept
+  tick();
 }
 
 /* ---------- Photos ---------- */
@@ -4397,7 +4679,7 @@ async function popOut() { // Document Picture-in-Picture: Chrome and Edge 116 or
     catch { if (s.href) { const l = w.document.createElement('link'); l.rel = 'stylesheet'; l.href = s.href; w.document.head.append(l); } }
   }
   w.document.title = 'Event media · Live Weather Globe';
-  pipWin = w; w.document.body.classList.add('pipwin'); pip.classList.add('out'); w.document.body.append(pip);
+  pipWin = w; w.addEventListener('message', onPlayer); w.document.body.classList.add('pipwin'); pip.classList.add('out'); w.document.body.append(pip);
   pq('[data-pip="out"]').title = 'Put it back on the globe';
   if (M.live) playLive(M.live);
   w.addEventListener('pagehide', () => { if (pipWin === w) pipBack(); }, { once: true });
@@ -4423,7 +4705,7 @@ pip.addEventListener('click', e => {
   else if ('tvall' in d) { M.allTv = !M.allTv; renderChips(); }
   else if (d.band) { M.sat.band = d.band; renderSat(); renderChips(); }
   else if ('fires' in d) { M.sat.fires = !M.sat.fires; renderSat(); renderChips(); }
-  else if (d.sun) { M.pi = +d.sun; renderLive(); renderChips(); }
+  else if (d.sun) { M.pi = +d.sun; if (M.pickFor === M.key) M.pickFor = ''; renderLive(); renderChips(); } // back to the Sun from a stream
   else if (d.pn) { M.pi += +d.pn; if (M.tab === 'photos') renderPhotos(); else { renderLive(); renderChips(); } }
   else if (d.pf) { M.pf = d.pf; M.pi = 0; renderPhotos(); renderChips(); }
   else if ('nlist' in d) toggleNews(true);
@@ -4667,6 +4949,7 @@ const loaded = new Set();
 const srcKey = { fires: 'eonet', volcanoes: 'eonet' };
 Object.assign(lazy, { gdacs: () => feed('gdacs', loadGdacs), conflict: () => feed('wiki', loadWiki), news: () => feed('wiki', loadWiki), outbreaks: () => feed('who', loadWho), travel: () => feed('fcdo', loadTravel), launches: () => feed('launches', loadLaunches), headlines: () => feed('headlines', loadHeadlines) });
 Object.assign(srcKey, { conflict: 'wiki', news: 'wiki', outbreaks: 'who', travel: 'fcdo' });
+lazy.media = () => feed('live', loadLive); srcKey.media = 'live'; // turning the media window on fetches the live streams
 async function safe(fn, key) { try { await fn(); } catch (e) { setStatus(key, 'error', e.message); console.warn(key, e); scheduleThreat(); } }
 // one load per source at a time: a second Refresh (or the timer) joins the load already running instead of racing it
 const inflight = {};
@@ -4904,7 +5187,7 @@ window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
   media: M, openMedia, closeMedia, mediaInfo, relatedNews,
   // pure helpers for tests/smoke.mjs
-  fn: { readHeadline, outletTrust, outletKey, sameStory, topicsOf, factsAgreed, get outlets() { return OUTLETS; }, subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
+  fn: { liveFor, liveTitle, mediaEv, geoView, get live() { return liveData; }, readHeadline, outletTrust, outletKey, sameStory, topicsOf, factsAgreed, get outlets() { return OUTLETS; }, subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
 </script>
 </body>
 </html>

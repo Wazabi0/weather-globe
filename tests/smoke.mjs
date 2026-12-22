@@ -43,6 +43,14 @@ const news = { v: 1, generated: iso(now - 600e3), sources: [{ id: 'bbc', name: '
 const history = { v: 1, days: 30, outlets: ['BBC', 'Al Jazeera'], items: [[0, Math.round(now / 1e3) - 600, HEADLINE], [1, Math.round(now / 1e3) - 3000, HEADLINE2]] };
 const radar = { host: 'https://tilecache.rainviewer.com', radar: { past: [{ time: Math.round(now / 1e3) - 600, path: '/v2/radar/test' }] } };
 const aurora = { 'Forecast Time': iso(now), coordinates: [[0, 70, 10], [180, -70, 5]] };
+const LIVE_ID = 'AbCdEfGhIjK', on = Math.round(now / 1e3) - 3600;
+const live = { generated: iso(now - 600e3), channels: [{ id: 'UC1', name: 'NHK World', ok: true, n: 15, live: 1 }, { id: 'UC2', name: 'Storm chasers', ok: true, n: 15, live: 2, us: 1 }, { id: 'UC3', name: 'Cameras', ok: true, n: 15, live: 3 }], items: [
+  { v: LIVE_ID, t: 'LIVE: Strong earthquake shakes Japan, tsunami advisory issued', c: 0, p: on },
+  { v: 'tornadoes_1', t: 'MASSIVE Tornado Threat - Live Storm Chasers', c: 1, p: on }, { v: 'tornadoes_2', t: 'LIVE: Tornado Coverage With Storm Chasers - Northeast', c: 1, p: on },
+  { v: 'semeru_cam1', t: '🔴 Live Now: 24/7 Erupting Semeru Volcano in Java, Indonesia in 4K Ultra HD', c: 2, p: on - 5e6 }, { v: 'subwayfune1', t: 'LIVE: Funeral for chef killed in New York subway attack', c: 2, p: on }, { v: 'kuwaitwar_1', t: 'US-Iran War LIVE: Iran’s DEADLY Missiles Pound US Sites In Kuwait', c: 2, p: on }] };
+const BMP = Buffer.alloc(54 + 3600, 120); // 40 x 30 grey pixels: satellite pictures under 3 KB count as not drawn yet
+BMP.fill(0, 0, 54); BMP.write('BM'); [[BMP.length, 2], [54, 10], [40, 14], [40, 18], [30, 22]].forEach(([v, at]) => BMP.writeUInt32LE(v, at)); BMP.writeUInt16LE(1, 26); BMP.writeUInt16LE(24, 28);
+const eumTimes = `<Layer><Dimension name="time" units="ISO8601">2024-09-23T00:00:00.000Z/${iso(Math.floor((now - 20 * 60e3) / 6e5) * 6e5)}/PT10M</Dimension></Layer>`;
 
 // [host/path regex, body or fn(url)]; first match wins
 const MOCKS = [
@@ -67,6 +75,7 @@ const MOCKS = [
   [/commons\.wikimedia\.org\/w\/api\.php/, { query: { geosearch: [] } }],
   [/api\.weather\.gov\/alerts\/active/, { features: [] }],
   [/api\.rainviewer\.com\/public\/weather-maps\.json/, radar],
+  [/raw\.githubusercontent\.com\/.*\/news-data\/live\.json/, live],
   [/cdn\.jsdelivr\.net\/npm\/world-atlas@/, topo],
 ];
 const IMAGE_HOSTS = /(cdn\.jsdelivr\.net\/npm\/three-globe@|gibs\.earthdata\.nasa\.gov|nowcoast\.noaa\.gov|tilecache\.rainviewer\.com|server\.arcgisonline\.com\/ArcGIS\/rest\/services\/|tiles\.maps\.eox\.at)/;
@@ -85,6 +94,7 @@ await page.route('**/*', async route => {
   const three = /cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\/(.+)$/.exec(url);
   if (three) return route.fulfill({ contentType: 'text/javascript', body: await readFile(join(THREE_DIR, three[1])) });
   if (/youtube\.com\/embed\//.test(url)) return route.fulfill({ contentType: 'text/html', body: '' }); // the media window opens with an event card
+  if (/view\.eumetsat\.int\/geoserver\//.test(url)) { const list = /GetCapabilities/.test(url); return route.fulfill({ contentType: list ? 'text/xml' : 'image/bmp', headers: { 'access-control-allow-origin': '*' }, body: list ? eumTimes : BMP }); }
   if (/fonts\.(googleapis|gstatic)\.com/.test(url)) return route.fulfill({ contentType: 'text/css', body: '' });
   if (IMAGE_HOSTS.test(url)) return route.fulfill({ contentType: 'image/png', body: PNG, headers: { 'access-control-allow-origin': '*' } });
   const m = MOCKS.find(([re]) => re.test(url));
@@ -135,6 +145,32 @@ try {
     const d = await page.evaluate(() => { const D = window.__wg.data; return { g: D.gdacsData.length, q: D.sigQuakes.length, w: D.wikiEvents.length, who: D.whoData.length, l: D.launches.length, k: D.wikiEvents[0]?.killed }; });
     if (d.g !== 1 || d.q !== 1 || d.w !== 1 || d.who !== 1 || d.l !== 1) fail(JSON.stringify(d));
     if (d.k !== 3) fail('casualties parsed as ' + d.k);
+  });
+  await check('an event with a live stream: LIVE mark, Live view tab, its player', async () => {
+    await page.waitForFunction(() => window.__wg.status.live?.state === 'ok', null, { timeout: 20000 });
+    await page.click('#threatBtn');
+    await page.waitForSelector('.evl .lvb', { timeout: 10000 });
+    await page.click('.evl button:has(.lvb)');
+    await page.waitForSelector('#pip:not([hidden]) .pip-c button.lv', { timeout: 10000 });
+    const r = await page.evaluate(() => ({ tab: document.querySelector('#pip [data-ptab="live"] span').textContent, src: document.querySelector('#pip [data-pane="live"] iframe')?.src || '' }));
+    if (r.tab !== 'Live view' || !r.src.includes('/embed/' + LIVE_ID)) fail(JSON.stringify(r));
+    await page.evaluate(() => { window.__wg.closeMedia(); window.__wg.flyTo(20, 10, 3, 100); }); // opening it flew the camera in: leave it far out for the next check
+    await page.waitForFunction(() => Math.abs(Math.hypot(...window.__wg.camPos()) - 3) < 0.02, null, { timeout: 15000 });
+  });
+  await check('streams go to the right events', async () => {
+    const r = await page.evaluate(() => {
+      const L = e => window.__wg.fn.liveFor(e).map(s => s.v).sort().join(), nws = (id, area, lat, lon) => L({ kind: 'nws', id, event: 'Tornado Warning', area, lat, lon }), volcano = (title, lat, lon) => L({ kind: 'volcano', id: title, title, lat, lon, t: Date.now() });
+      return { tulsa: nws('t1', 'Tulsa, OK', 36.1, -95.9), boston: nws('t2', 'Suffolk, MA', 42.3, -71), semeru: volcano('Semeru Volcano, Indonesia', -8.11, 112.92), merapi: volcano('Merapi Volcano, Indonesia', -7.54, 110.45),
+        kuwait: L({ kind: 'wiki', id: 'k', cat: 'conflict', ptype: 'country', lat: 29.4, lon: 48, links: ['Kuwait', 'Iran'], text: 'Kuwait says it intercepts missiles launched by Iran at United States bases in the country.' }) };
+    });
+    const want = { tulsa: 'tornadoes_1', boston: 'tornadoes_1,tornadoes_2', semeru: 'semeru_cam1', merapi: '', kuwait: 'kuwaitwar_1' };
+    for (const k in want) if (r[k] !== want[k]) fail(`${k}: ${r[k] || 'none'}, expected ${want[k] || 'none'}`);
+  });
+  await check('an eruption nobody streams: Meteosat shows it from above', async () => {
+    await page.evaluate(() => window.__wg.openMedia({ kind: 'volcano', id: 'etna', title: 'Etna Volcano, Italy', lat: 37.75, lon: 15, t: Date.now() }));
+    await page.waitForFunction(() => document.querySelectorAll('#pip .geo .fr img').length > 1 && document.querySelector('#pip .geo .fr img.on'), null, { timeout: 15000 });
+    const who = await page.textContent('#pip .geo .tag.r'); if (!who.includes('Meteosat')) fail(who);
+    await page.evaluate(() => window.__wg.closeMedia());
   });
   await check('flyTo / zoomBy / pick', async () => {
     await page.evaluate(() => window.__wg.flyTo(48.8, 2.3, 2.2, 300));

@@ -15,8 +15,13 @@ const q = new URLSearchParams(location.search), ch = q.get('channel') || '', v =
 if (/^UC[\w-]{22}$/.test(ch) || /^[\w-]{11}$/.test(v)) {
   const f = document.createElement('iframe');
   f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.title = 'Live TV';
-  f.src = `https://www.youtube.com/embed/${v ? v + '?' : 'live_stream?channel=' + ch + '&'}autoplay=1&mute=${q.get('mute') === '0' ? 0 : 1}&playsinline=1&rel=0`;
+  f.src = `https://www.youtube.com/embed/${v ? v + '?' : 'live_stream?channel=' + ch + '&'}autoplay=1&mute=${q.get('mute') === '0' ? 0 : 1}&playsinline=1&rel=0${v ? '&enablejsapi=1&origin=' + encodeURIComponent(location.origin) : ''}`;
   document.body.append(f);
+  // the globe asks YouTube's player whether a stream is still live: pass its question in and the answers out
+  addEventListener('message', e => {
+    if (e.source === f.contentWindow) parent.postMessage(e.data, location.origin);
+    else if (e.origin === location.origin) f.contentWindow.postMessage(e.data, 'https://www.youtube.com');
+  });
 }
 </script>
 </body>
