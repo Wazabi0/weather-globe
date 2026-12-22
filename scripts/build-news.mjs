@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 
 const OUT = process.argv[2] || 'out/news.json';
 const MAX_AGE_H = 72, PER_FEED = 40, MAX_ITEMS = 1400, TIMEOUT_MS = 15000, CONCURRENCY = 8, MIN_OK = 6;
-const UA = `Mozilla/5.0 (compatible; weather-globe-news/1.0; +https://github.com/${process.env.GITHUB_REPOSITORY || 'Wazabi0/weather-globe'})`;
+const UA = 'Mozilla/5.0 (compatible; feed-reader/1.0)';
 
 // [id, name, url, regions, country]
 // regions: WORLD, AF Africa, AS Asia, EU Europe, ME Middle East, NA North America, SA South America, OC Oceania.
