@@ -31,6 +31,12 @@ button,input,select{font:inherit;color:inherit}
 .cl.reg{font-size:9.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:rgba(214,226,255,.6)}
 .cl.reg i{display:none}
 .cl.reg.on{color:#ffd166}
+/* LIVE marks: events with a live view right now */
+.lt{position:absolute;left:0;top:0;display:none;height:16px;border-radius:5px;overflow:hidden;background:rgba(7,11,22,.82);box-shadow:0 0 0 1px rgba(255,59,79,.9),0 2px 8px rgba(0,0,0,.5);white-space:nowrap;font-size:11px;font-weight:600;line-height:16px;color:#fff;will-change:transform}
+.lt em{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;background:#ff3b4f;padding:0 5px}
+.lt b{font-weight:600;padding:0 6px 0 5px}
+.lt.s:not(.hov) b{display:none}
+.lt.hov{z-index:1}
 .glass{background:var(--panel);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 40px rgba(0,0,0,.45)}
 /* top bar */
 #top{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none;z-index:5}
@@ -160,6 +166,11 @@ kbd{font:inherit;font-size:10.5px;padding:1px 5px;border:1px solid var(--line);b
 .tbadge small{display:block;color:var(--muted);font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;line-height:1.25}
 .tbadge b{display:block;font-size:13px;color:var(--lv);line-height:1.25;font-weight:700}
 .tbadge.hot>i{animation:blink 1.1s infinite}
+.tbadge[hidden]{display:none}
+#liveBtn{--lv:#ff5a6c}
+#liveBtn>i{border-radius:50%;animation:blink 1.6s infinite}
+#liveBtn .slim{display:none}
+@media (prefers-reduced-motion:reduce){#liveBtn>i{animation:none}}
 /* threats tab */
 .tcard{--lv:#55607a;margin-top:12px;padding:12px 13px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.035)}
 .tcard .tk{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:600}
@@ -214,7 +225,8 @@ details.how p{margin:6px 0 0}
 }
 @media (max-width:760px){
   .tbadge{order:3;padding:5px 11px}
-  .tbadge small{display:none}
+  .tbadge small,#liveBtn .wide{display:none}
+  #liveBtn .slim{display:inline}
   .search{order:4;flex:1 1 160px}
 }
 /* breaking news ticker and list */
@@ -309,6 +321,21 @@ mark.lb-neutral{background:rgba(201,210,230,.16)}mark.lb-fighters{background:rgb
   .nbadge{order:5;flex:1 1 100%;max-width:none;height:36px}
   .search{flex:1 1 160px}
   #panel,#popup,#readout,#newsList{top:112px}
+}
+@media (min-width:761px) and (max-width:940px){ /* room for both badges beside the search box */
+  .brand small,.tbadge small,#liveBtn .wide{display:none}
+  .search{flex-basis:120px;min-width:120px}
+  #liveBtn .slim{display:inline}
+}
+@media (min-width:660px) and (max-width:760px){ /* a phone on its side: the live badge goes beside the ticker */
+  #liveBtn{order:5}
+  #top .nbadge{flex:1 1 300px}
+}
+@media (max-width:380px){ /* small phones: the title and the buttons share one row */
+  #top{gap:7px}
+  .brand{gap:7px;padding:8px 10px 8px 8px}
+  .brand b{font-size:12px}
+  .search{flex-basis:130px;min-width:130px}
 }
 @media (max-width:760px){
   .nbadge{order:5;flex:1 1 100%;max-width:none;height:36px}
@@ -462,6 +489,7 @@ button.chip{font-size:inherit;line-height:inherit;cursor:pointer}
 <header id="top">
   <div class="brand glass"><div class="livedot" title="Live"></div><div><b>Live Weather Globe</b><small id="clock">—</small></div></div>
   <button class="tbadge glass" id="threatBtn" title="Global threat assessment (T)"><i></i><span><small>Global threat</small><b>Loading…</b></span></button>
+  <button class="tbadge glass" id="liveBtn" title="What you can watch live right now" hidden><i></i><span><small>Live now</small><b></b></span></button>
   <button class="nbadge glass off" id="newsBtn" aria-controls="newsList" aria-expanded="false" title="Breaking news for the area in view (N)"><span class="nb-tag">News</span><span class="nb-where"></span><span class="nb-txt">Loading headlines…</span><span class="nb-age"></span></button>
   <div class="search"><input id="q" type="search" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-label="Search a city or place" placeholder="Search a city or place…" autocomplete="off"><div id="qres" class="glass"></div></div>
   <button class="ibtn" id="btnRotate" title="Auto-rotate (R)" aria-label="Auto-rotate">⟲</button>
@@ -518,7 +546,7 @@ const DEFAULTS = {
   layers: {
     clouds: true, radar: true, imerg: false, wind: true, isobars: false, lightning: true, stormcells: true,
     storms: true, alerts: true, aurora: true, sst: false, quakes: false, fires: false, volcanoes: false,
-    gdacs: true, conflict: true, news: false, outbreaks: true, travel: true, launches: true, headlines: true, media: true,
+    gdacs: true, conflict: true, news: false, outbreaks: true, travel: true, launches: true, headlines: true, live: true, media: true,
     terminator: true, nightLights: true, borders: true, places: true, graticule: false, atmosphere: true, stars: true, satbase: false,
     hires: true, maplabels: true, roads: false,
   },
@@ -642,9 +670,9 @@ const SOURCES = {
   spacewx: ['Space weather', 'NOAA SWPC storm scales and Kp index'],
   launches: ['Rocket launches', 'The Space Devs Launch Library 2'],
   headlines: ['Breaking news', 'BBC, Al Jazeera, The Guardian, NPR, DW, France 24, UN News and about 55 national and regional news sites, plus Google News searches for about 1,200 capitals, cities, states and provinces, collected every 15 minutes by this site\'s GitHub Actions job. Outlet lean, factual-reporting and credibility ratings from Media Bias/Fact Check'],
-  places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in'],
+  places: ['Capitals, cities, states and provinces', 'GeoNames (CC BY 4.0), loaded when you zoom in or when a news channel is streaming'],
   media: ['Event media window', 'YouTube live streams of 14 news channels, Launch Library webcasts, NASA GIBS satellite images (NOAA-21 and NOAA-20 VIIRS), photos from news sites, Wikipedia and Wikimedia Commons, USGS ShakeMap, NASA SDO, ESA/NASA SOHO and NOAA SWPC images'],
-  live: ['Live views of events', 'YouTube live streams of 45 news channels, storm chasers and volcano and aurora cameras, listed every 15 minutes by this site\'s GitHub Actions job and matched to events; satellite loops from GOES (NOAA) and Himawari (JMA) through NASA GIBS, and from Meteosat (© EUMETSAT)'],
+  live: ['Live views', 'YouTube live streams of 45 news channels, storm chasers and volcano and aurora cameras, listed every 15 minutes by this site\'s GitHub Actions job and matched to events, volcanoes and places by their titles; satellite loops from GOES (NOAA) and Himawari (JMA) through NASA GIBS, and from Meteosat (© EUMETSAT)'],
 };
 const status = {};
 // okAt remembers the last success, so a feed that is reloading or failed once still counts (its data is still shown)
@@ -1089,10 +1117,10 @@ function updateLabels() {
     const on = groupVisible(o.group);
     const f = _v.copy(o.pos).normalize().dot(_c);
     const th = (f - horizon) / Math.max(1e-9, 1 - horizon); // 0 at the horizon, 1 straight below: works at any height
-    if (!on || th < 0.0225) { if (o.el.style.display !== 'none') o.el.style.display = 'none'; continue; }
-    _v.copy(o.pos).multiplyScalar(liftR(o.r) / o.r).project(camera);
+    if (!(o.on = on && th >= 0.0225)) { if (o.el.style.display !== 'none') o.el.style.display = 'none'; continue; }
+    _v.copy(o.pos).multiplyScalar(liftR(o.r) / o.r).project(camera); o.x = (_v.x + 1) / 2 * w; o.y = (1 - _v.y) / 2 * h;
     if (o.el.style.display === 'none') o.el.style.display = '';
-    o.el.style.transform = `translate(${((_v.x + 1) / 2 * w).toFixed(1)}px,${((1 - _v.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`;
+    o.el.style.transform = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) translate(-50%,-50%)`;
     o.el.style.opacity = clamp(th * 8, 0, 1);
   }
 }
@@ -1930,6 +1958,7 @@ async function loadEonet() {
   if (v.status === 'fulfilled') eonetData.volcanoes = map(v.value, 'volcano');
   pts.fires.setData(eonetData.fires.map(e => ({ ...e, size: 6, color: '#ff6a2a' })));
   pts.volcanoes.setData(eonetData.volcanoes.map(e => ({ ...e, size: 9, color: '#ff2f6d', pulse: true })));
+  if (liveData) scheduleThreat(); // a live camera belongs to its volcano on this list
   if (f.status === 'rejected' && v.status === 'rejected') throw new Error(f.reason.message);
   setStatus('eonet', 'ok', `${eonetData.fires.length} wildfires, ${eonetData.volcanoes.length} volcanoes`);
 }
@@ -2370,7 +2399,7 @@ async function loadLaunches() {
   if (!res) {
     const until = new Date(Date.now() + 8 * DAY).toISOString();
     try {
-      const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&hide_recent_previous=true&net__lte=${encodeURIComponent(until)}`, {}, 30000);
+      const js = await fetchJSON(`https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&net__lte=${encodeURIComponent(until)}`, {}, 30000);
       res = (js.results || []).map(slimLaunch);
       try { localStorage.setItem('wg-launches', JSON.stringify({ at: Date.now(), res })); } catch {}
     } catch (e) { // rate limited or offline: an older copy is still mostly right (past launches are dropped below)
@@ -2378,9 +2407,9 @@ async function loadLaunches() {
       res = c.res; stale = ` (list from ${ago(new Date(c.at))}; ${e.message})`;
     }
   }
-  const now = Date.now();
+  const now = Date.now(); // the list starts a day back: keep what lifted off in the last hours or is still flying
   launches = res.map(slimLaunch).map(l => ({ ...l, kind: 'launch', net: new Date(l.net), lat: isFinite(l.lat) ? l.lat : null, lon: isFinite(l.lon) ? l.lon : null }))
-    .filter(l => !isNaN(l.net) && l.net > now - 3 * 3600e3).sort((a, b) => a.net - b.net);
+    .filter(l => !isNaN(l.net) && l.net > now - (l.status === 'In Flight' ? 36 : 3) * 3600e3).sort((a, b) => a.net - b.net);
   drawLaunches();
   setStatus('launches', 'ok', `${pl(launches.length, 'launch', 'launches')} in the coming week${stale}`);
 }
@@ -2389,7 +2418,7 @@ function drawLaunches() {
   jitter(list); pts.launches.setData(list);
 }
 
-pts.gdacs = makePoints(10); pts.conflict = makePoints(10); pts.news = makePoints(10); pts.outbreaks = makePoints(10); pts.launches = makePoints(10);
+pts.gdacs = makePoints(10); pts.conflict = makePoints(10); pts.news = makePoints(10); pts.outbreaks = makePoints(10); pts.launches = makePoints(10); pts.live = makePoints(11);
 shells.travel = makeShell(R.travel, 1, { nightDim: 0.15 });
 
 /* ---------- Feed scheduling ---------- */
@@ -2406,7 +2435,7 @@ function refreshThreats(force = false) {
   const ps = ['gdacs', 'sigquakes', 'spacewx', 'who', 'wiki', 'fcdo'].map(k => feed(k, loadThreatFeed[k], force));
   if (S.layers.launches) ps.push(feed('launches', loadLaunches, force));
   if (S.layers.headlines) ps.push(feed('headlines', loadHeadlines, force));
-  if (S.layers.media) ps.push(feed('live', loadLive, force));
+  if (S.layers.media || S.layers.live) ps.push(feed('live', loadLive, force));
   return ps;
 }
 
@@ -2501,7 +2530,7 @@ function computeThreat() {
       text: w ? `Geomagnetic storms G${w.G}, radiation S${w.S}, radio blackouts R${w.R}${w.kp != null ? `, Kp index ${w.kp.toFixed(1)}` : ''}${w.fG > w.G ? `. G${w.fG} storm forecast in the next 3 days` : ''}` : '' });
   }
   const av = dom.filter(d => d.have);
-  threatTop = eventPool().slice(0, 14);
+  const pool = eventPool(); threatTop = pool.slice(0, 14); findLive(pool);
   if (av.length < 2) { threat = av.length ? { partial: true, dom, at: new Date() } : null; return; }
   const mx = Math.max(...av.map(d => d.score)), mean = av.reduce((a, d) => a + d.score, 0) / av.length;
   threat = { score: clamp(0.6 * mx + 0.4 * mean, 0, 100), dom, at: new Date(), live: THREAT_FEEDS.filter(k => status[k]?.state === 'ok').length, feeds: THREAT_FEEDS.length, pending: THREAT_FEEDS.filter(k => status[k]?.state === 'loading').length };
@@ -2521,21 +2550,27 @@ function updateBadge() {
 }
 function renderThreats() {
   const T = threat;
-  if (!T || T.partial) return `<div class="tcard"><div class="tk">Global threat picture</div><p class="note">${threatSettled() ? 'Too few threat feeds could be reached to give an overall score right now. Whatever did load is still on the globe and listed below, and the Sources tab shows what failed. The globe tries again every 10 minutes, or use the refresh button.' : 'Loading threat feeds… The score appears once at least two kinds of data have arrived.'}</p></div>${topList()}`;
+  if (!T || T.partial) return `<div class="tcard"><div class="tk">Global threat picture</div><p class="note">${threatSettled() ? 'Too few threat feeds could be reached to give an overall score right now. Whatever did load is still on the globe and listed below, and the Sources tab shows what failed. The globe tries again every 10 minutes, or use the refresh button.' : 'Loading threat feeds… The score appears once at least two kinds of data have arrived.'}</p></div>${spotList()}${topList()}`;
   const lv = levelOf(T.score);
   let h = `<div class="tcard" style="--lv:${lv[2]}"><div class="tk">Global threat picture</div>
     <div class="trow"><span class="lvl">${lv[1]}</span><span class="score"><b>${Math.round(T.score)}</b> / 100</span></div>
     <div class="gauge" role="img" aria-label="Threat score ${Math.round(T.score)} out of 100"><i style="left:${clamp(T.score, 1, 99).toFixed(1)}%"></i></div>
     <div class="gticks"><span>Low</span><span>Guarded</span><span>Elevated</span><span>High</span><span>Severe</span></div>
     <span class="note">Updated ${fmtTime(T.at)} from ${T.live} of ${T.feeds} live feeds${T.pending ? `, ${T.pending} still loading` : ''}</span></div>`;
-  h += '<h4>By domain</h4>' + T.dom.map(d => { const l = levelOf(d.score); return `<div class="dom" style="--lv:${d.have ? l[2] : '#55607a'}"><div class="dn">${d.name}</div><span class="pill${d.have ? '' : ' na'}">${d.have ? l[1] : 'No data'}</span><div class="mb"><i style="width:${d.have ? Math.max(2, d.score).toFixed(0) : 0}%"></i></div><small>${esc(d.have ? d.text : 'Feed unavailable right now.')}</small></div>`; }).join('');
+  h += spotList() + '<h4>By domain</h4>' + T.dom.map(d => { const l = levelOf(d.score); return `<div class="dom" style="--lv:${d.have ? l[2] : '#55607a'}"><div class="dn">${d.name}</div><span class="pill${d.have ? '' : ' na'}">${d.have ? l[1] : 'No data'}</span><div class="mb"><i style="width:${d.have ? Math.max(2, d.score).toFixed(0) : 0}%"></i></div><small>${esc(d.have ? d.text : 'Feed unavailable right now.')}</small></div>`; }).join('');
   if (spaceWx) { const w = spaceWx; h += `<div class="swx" title="NOAA space weather scales, 0 to 5"><span><b>G${w.G}</b>Geomagnetic</span><span><b>S${w.S}</b>Radiation</span><span><b>R${w.R}</b>Radio</span><span><b>${w.kp != null ? w.kp.toFixed(1) : '—'}</b>Kp index</span></div>`; }
   h += topList();
   h += `<details class="note how"><summary>How this is worked out</summary><p>Each domain gets a score from 0 to 100, worked out in your browser from the live feeds. Conflict counts Wikipedia's conflict and attack reports from the last two days, the deaths they mention, and UK travel advice levels. Natural hazards weight GDACS alerts (red 28 points, orange 9, droughts half that) and USGS significant earthquakes by their PAGER impact level. Storms count active tropical cyclones by strength plus US tornado and extreme warnings. Outbreaks count WHO reports from the last 30 days, with extra weight for diseases such as Ebola, Marburg and MERS. Space weather follows NOAA's G, S and R scales.</p><p>The overall score is 60% the worst domain and 40% the average. It is a rough guide to how much is happening, not an official assessment, and Wikipedia entries are written by volunteers.</p></details>`;
   return h;
 }
 function topList() {
-  return '<h4>Top events of interest</h4>' + (threatTop.length ? `<div class="evl">${threatTop.map((e, i) => { const l = levelOf(e.sev), lv = S.layers.media ? liveFor(mediaEv(e)).length : 0; return `<button data-ev="${i}" style="--c:${l[2]}"><span class="t">${lv ? `<em class="lvb" title="${lv > 1 ? lv + ' live streams' : 'A live stream'} of this event: open it to watch">Live</em>` : ''}${esc(e.title)}</span><span class="sv">${l[1]}</span><small>${esc(e.meta)}</small></button>`; }).join('')}</div>` : '<div class="note">No events loaded yet.</div>');
+  return '<h4>Top events of interest</h4>' + (threatTop.length ? `<div class="evl">${threatTop.map((e, i) => { const l = levelOf(e.sev), lv = S.layers.media || S.layers.live ? liveFor(mediaEv(e)).length : 0; return `<button data-ev="${i}" style="--c:${l[2]}"><span class="t">${lv ? `<em class="lvb" title="${lv > 1 ? lv + ' live streams' : 'A live stream'} of this event: open it to watch">Live</em>` : ''}${esc(e.title)}</span><span class="sv">${l[1]}</span><small>${esc(e.meta)}</small></button>`; }).join('')}</div>` : '<div class="note">No events loaded yet.</div>');
+}
+function spotList() { // "Live now": everything on the globe with a live view, wherever it is
+  if (!S.layers.live) return '';
+  const n = liveSpots.length, st = status.live?.state;
+  return '<h4 id="lnow">Live now</h4>' + (n ? `<div class="evl">${liveSpots.slice(0, 12).map((s, i) => `<button data-lv="${i}" style="--c:#ff3b4f"><span class="t"><em class="lvb">Live</em>${esc(s.title)}</span><span class="sv">${s.n > 1 ? s.n + ' views' : ''}</span><small>${esc(s.sub)}</small></button>`).join('')}</div>${n > 12 ? `<div class="note">And ${n - 12} more, marked on the globe.</div>` : ''}`
+    : `<div class="note">${st === 'ok' ? 'No live view of an event right now.' : st === 'error' ? 'The list of live streams did not load. The globe tries again every 10 minutes.' : 'Looking for live streams…'}</div>`);
 }
 function openEvent(e) {
   if (!e) return;
@@ -2585,6 +2620,11 @@ function showThreatFeature(it) {
       <p class="pp-text">${esc(it.title)}</p><div class="pp-grid"><div><small>Latest report</small><span>${ago(it.t)}</span></div><div><small>Reports, 60 days</small><span>${it.n || 1}</span></div></div>
       ${it.hc ? '<p class="note" style="margin-top:10px"><span class="pp-tag" style="--c:#ff9f43">High consequence</span>A pathogen with high fatality or pandemic potential.</p>' : ''}
       <p class="note" style="margin-top:8px">${it.placeName ? `The marker sits at the middle of ${esc(it.placeName)}; cases may be anywhere in it. ` : ''}${link(it.link, 'WHO report')}</p>${wx}`);
+      return true;
+    case 'live':
+      openPopup(`${head(esc(it.title), esc(liveSub(it)))}
+      ${/(?:\S+\s+){5}/.test(it.d) ? `<p class="pp-text">${esc(clip(it.d, 260))}</p>` : ''}
+      <p class="note" style="margin-top:8px"><b>On the map at:</b> ${esc(it.where)}. Worked out from the stream's title${it.ptype === 'country' ? ', which names only the country, so the mark is at its capital' : ' and description'}.</p>${wx}`);
       return true;
     case 'launch':
       openPopup(`${head(esc(it.name), `${esc(it.provider)}${it.statusName ? ' · ' + esc(it.statusName) : ''}`)}
@@ -3498,12 +3538,12 @@ function cityNear(lat, lon, km, ne) { // the city a spot belongs to: close, and 
 const PLACE_SKIP = new Set(['Mobile', 'Reading', 'Orange', 'Aurora', 'Batman', 'Mary', 'Toyota', 'Mercedes', 'Gary', 'Independence', 'Normal', 'Van', 'Man', 'Bar', 'Split',
   'Sale', 'Deal', 'Bath', 'Hope', 'Union', 'Unity', 'Liberty', 'Victory', 'Progress', 'Paradise', 'Enterprise', 'Concord', 'Providence', 'Sandy', 'Mission', 'Spring', 'Plano', 'Irvine',
   'Federal', 'Capital', 'Centre', 'Center', 'Central', 'Est', 'Nord', 'Sud', 'Ouest', 'Lac', 'Bay', 'Mon', 'Littoral', 'Lakes', 'Coast', 'Islands', 'Western', 'Eastern', 'Northern', 'Southern',
-  'North West', 'North East', 'South West', 'South East', 'Upper East', 'Upper West', 'West Coast', 'FCT', 'Distrito Federal', 'Mexico', 'Washington state', 'Santa', 'San', 'Hollywood']);
+  'North', 'South', 'East', 'West', 'Northeast', 'Northwest', 'Far North', 'Gold', 'North West', 'North East', 'South West', 'South East', 'Upper East', 'Upper West', 'West Coast', 'FCT', 'Distrito Federal', 'Mexico', 'Washington state', 'Santa', 'San', 'Hollywood']);
 const PERSONISH = new Set(['Austin', 'Charlotte', 'Jackson', 'Madison', 'Lincoln', 'Florence', 'Victoria', 'Kingston', 'Hamilton', 'Columbus', 'Adelaide', 'Darwin', 'Wellington', 'Nelson',
   'Salem', 'Phoenix', 'Houston', 'Denver', 'Dallas', 'Paris', 'Sydney', 'Regina', 'Chester', 'Eugene', 'Montgomery', 'Lafayette', 'Raleigh', 'Orlando', 'Santiago', 'Medina', 'Tyler',
   'Douglas', 'Marion', 'Irving', 'Garland', 'Augusta', 'Savannah', 'Durham', 'Lancaster', 'Odessa', 'Nice', 'Male', 'Mesa', 'Arlington', 'Stanley', 'Preston', 'Hastings', 'Bristol',
   'Washington', 'Vladimir', 'Elizabeth', 'Rosario', 'Salvador', 'Sofia', 'Monroe', 'Warren', 'Lawrence', 'Pierre', 'Helena', 'Olympia', 'Cheyenne', 'Bismarck', 'Kirov', 'Pushkin', 'Engels',
-  'Korolev', 'Gagarin', 'Alexandria', 'Isabela', 'Carmen', 'Dolores', 'Clinton', 'Jefferson', 'Kennedy', 'Bolivar', 'Morelos', 'Hidalgo', 'Juarez', 'Guerrero', 'Santander', 'Valencia']);
+  'Korolev', 'Gagarin', 'Alexandria', 'Isabela', 'Carmen', 'Dolores', 'Clinton', 'Jefferson', 'Kennedy', 'Bolivar', 'Morelos', 'Hidalgo', 'Juarez', 'Guerrero', 'Santander', 'Valencia', 'Gulf', 'Delta', 'Midlands', 'Maritime']);
 const FIRST_WORD = /^(?:In|At|On|From|To|For|After|Before|Near|Across|Inside|Outside|Around|Over|Under|Why|How|What|When|Where|Who|The|A|An|As|Is|Are|Was|Did|Does|Do|Can|Will|Could|Would|Should|Breaking|Live|Watch|Update|Updated|Exclusive|Video|Photos|Opinion|Analysis|Explainer|Report|Downtown|Greater|Metro|Central|Northern|Southern|Eastern|Western|North|South|East|West|New|Old|Inside|Beyond|Across|Behind|Today|Tonight|Yesterday|Tomorrow|This|That|These|Those|Our|My|Your|Their|His|Her|Its|Mayor|Police|Officials|Residents|Fans|Rain|Snow|Storm|Floods|Fire|Heat|Cold)$/;
 const MEDIA_NEXT = /^(?:Times|Post|Journal|Herald|Tribune|Daily|Magazine|Review|Observer|Chronicle|Gazette|Examiner|Star|Sun|Mirror|Telegraph|Independent|Standard|Express|Courier|Inquirer|Globe|Mail|Bulletin|Register|Morning Herald|Free Press|Business Journal|Sun Times|Times Union)\b/; // the New York Times is not news about New York
 const SURNAME_OK = /^(?:D C|DC|City|Council|Mayor|Police|Airport|Port|University|Hospital|Court|Province|State|Region|County|District|Metro|FC|United|Fire|Zoo|Marathon|Pride|Station|Mall|Bay|River|Harbour|Harbor|Bridge|Prison|Jail|Cathedral|Opera|Festival|Summit|Agreement|Accord|Climate|Olympics|Games|Open|Masters|Grand|Book|Film|Fashion|Motor|Auto|Stock|Exchange|Area|Region's)\b/;
@@ -3632,6 +3672,7 @@ function layoutCityLabels() {
     return true;
   };
   const take = (x0, y0, x1, y1) => { const b = [x0, y0, x1, y1]; for (let gx = Math.floor(x0 / CW); gx <= Math.floor(x1 / CW); gx++) for (let gy = Math.floor(y0 / CH); gy <= Math.floor(y1 / CH); gy++) { const k = gx * 1e4 + gy; (grid.get(k) || grid.set(k, []).get(k)).push(b); } };
+  for (const t of liveTags) if (t.box) take(...t.box); // LIVE marks come first
   for (const [p, , kind0] of want) {
     if (cityShown.length >= 140) break;
     if (p.u.dot(_c) < horizon) continue;
@@ -3747,7 +3788,8 @@ canvas.addEventListener('pointermove', e => {
   if (hoverRAF) return;
   hoverRAF = requestAnimationFrame(() => {
     hoverRAF = 0; const p = pickGlobe(...lastHover);
-    const overName = !!cityLabelAt(...lastHover); if (overName !== canvas.classList.contains('onname')) canvas.classList.toggle('onname', overName);
+    const tag = liveTagAt(...lastHover); if (tag !== liveHover) { liveHover?.el.classList.remove('hov'); tag?.el.classList.add('hov'); liveHover = tag; } // its name shows
+    const overName = !!(tag || cityLabelAt(...lastHover)); if (overName !== canvas.classList.contains('onname')) canvas.classList.toggle('onname', overName);
     if (!p) { readout.style.opacity = 0; return; }
     const alt = camera.position.length() - 1, across = 2 * alt * Math.tan(camera.fov * DEG / 2) * camera.aspect * 6371; // km of ground across the screen
     let s = `<b>${fmtLL(p.lat, p.lon, alt < 0.003 ? 5 : alt < 0.03 ? 4 : 2)}</b>${alt < 0.3 ? ` · view ${across < 10 ? U.km(+across.toFixed(1)) : U.km(Math.round(across))} across` : ''}`;
@@ -3761,16 +3803,18 @@ canvas.addEventListener('pointermove', e => {
   });
 });
 canvas.addEventListener('pointerleave', () => readout.style.opacity = 0);
-// a second finger makes it a pinch, never a tap; fingers get more slack than a mouse
+// a second finger makes it a pinch, never a tap; fingers get more slack than a mouse. A press is timed by when it happened,
+// not by when the page got round to it, so that a slow frame in between doesn't turn a click into a long press
 let down = null, multi = false;
-canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) { multi = true; return; } multi = false; down = [e.clientX, e.clientY, performance.now()]; });
+canvas.addEventListener('pointerdown', e => { if (!e.isPrimary) { multi = true; return; } multi = false; down = [e.clientX, e.clientY, e.timeStamp]; });
 canvas.addEventListener('pointerup', e => {
   if (!e.isPrimary) return;
   if (!down || multi) { down = null; return; }
-  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = performance.now() - down[2], touch = e.pointerType === 'touch'; down = null;
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]), dt = e.timeStamp - down[2], touch = e.pointerType === 'touch'; down = null;
   if (moved > (touch ? 12 : 6) || dt > 600) return;
+  const tag = liveTagAt(e.clientX, e.clientY, touch ? 8 : 0); if (tag) { openLive(tag.s); return; }
   const it = pickPoint(e.clientX, e.clientY, touch ? 12 : 0);
-  if (it) { showFeature(it); return; }
+  if (it) { if (!it.spot) showFeature(it); else if (phone()) openEvent(it.spot.e); else openLive(it.spot); return; } // on a phone the dot opens the card, and the LIVE mark above it the view
   const place = cityLabelAt(e.clientX, e.clientY);
   if (place) { openPlaceNews(place); return; }
   const p = pickGlobe(e.clientX, e.clientY); if (p) openWeather(p.lat, p.lon);
@@ -3846,7 +3890,8 @@ function precOf(it) {
     case 'quake': return ['exact', 'epicentre located by USGS'];
     case 'gdacs': return it.type === 'EQ' ? ['exact', 'epicentre reported by GDACS'] : it.type === 'VO' ? ['exact', 'the volcano'] : ['region', `middle of the affected area${it.type === 'TC' ? ' (latest storm position)' : ''}, from GDACS`];
     case 'storm': return ['exact', 'latest storm centre fix'];
-    case 'fire': case 'volcano': return ['exact', 'reported by NASA EONET'];
+    case 'fire': case 'volcano': return ['exact', it.cam ? 'the volcano' : 'reported by NASA EONET'];
+    case 'live': return it.ptype === 'country' ? ['country', `the capital of ${it.name}`] : [it.ptype === 'region' ? 'region' : 'site', 'named by the stream'];
     case 'launch': return ['exact', 'the launch pad'];
     case 'who': return ['country', 'middle of the country; cases may be anywhere in it'];
     case 'wiki': { if (it.refined) return ['site', `${it.refined}, named in the report`]; const r = coRank(it.ptype); return r < 2 ? ['site', `${it.place}, linked from the report`] : r < 3.5 ? ['region', `${it.place}, linked from the report`] : ['country', `${it.place}, linked from the report`]; }
@@ -3899,7 +3944,8 @@ function showFeature0(it) {
     <div class="pp-grid" style="margin-top:12px"><div><small>Time</small><span>${ago(it.t)}</span></div><div><small>Depth</small><span>${U.km(it.depth)}</span></div>
     <div><small>Magnitude</small><span>${it.mag.toFixed(1)}</span></div><div><small>Tsunami flag</small><span>${it.tsunami ? 'Yes' : 'No'}</span></div></div>
     <p class="note" style="margin-top:10px">${safeUrl(it.url) ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">USGS event page ↗</a>` : ''}</p>`);
-  else openPopup(`<div class="pp-h"><div><h3>${esc(it.title)}</h3><small>${it.kind === 'fire' ? 'Wildfire' : 'Volcano'} · updated ${ago(it.t)}</small></div><button class="x" data-close>✕</button></div>
+  else openPopup(`<div class="pp-h"><div><h3>${esc(it.title)}</h3><small>${it.kind === 'fire' ? 'Wildfire' : 'Volcano'} · ${it.cam ? 'live camera' : 'updated ' + ago(it.t)}</small></div><button class="x" data-close>✕</button></div>
+    ${it.cam ? `<p class="note" style="margin-top:10px">The camera is always on, so the volcano may be quiet, in cloud${sunElevation(it.lat, it.lon, new Date()) < -6 ? ' or, as it is now, in the dark' : ' or in the dark'}.</p>` : ''}
     ${it.link ? `<p class="note" style="margin-top:10px"><a href="${esc(it.link)}" target="_blank" rel="noopener">Source ↗</a></p>` : ''}
     <button class="mini" data-wx="${(+it.lat).toFixed(3)},${(+it.lon).toFixed(3)}" style="margin-top:6px">Weather here</button>`);
   mediaButton(it);
@@ -4035,8 +4081,8 @@ const evKey = e => e.kind + ':' + (e.id || e.url || e.link || e.title || e.name 
 /* ---------- Live views: an event's own live streams ---------- */
 // The news collector lists what 45 news channels, storm chasers and volcano and aurora cameras are streaming on
 // YouTube right now (live.json on the news-data branch, from scripts/build-live.mjs). Streams whose titles name
-// an event come first in its Live tab, and the event gets a LIVE mark in the top events. The list can lag behind,
-// so YouTube's player has the last word: when it says a stream is over, the mark goes and the next view comes up.
+// an event come first in its Live tab, and the event gets a LIVE mark on the globe and in the lists. The list can lag
+// behind, so YouTube's player has the last word: when it says a stream is over, the mark goes and the next view comes up.
 const liveUrl = repo => `https://raw.githubusercontent.com/${repo}/news-data/live.json?t=${Math.floor(Date.now() / 300e3)}`;
 let liveData = null;
 const liveHits = new Map(); // each event's streams, worked out once per load
@@ -4051,16 +4097,16 @@ async function loadLive() {
   if (!Array.isArray(D?.items) || !Array.isArray(D.channels)) throw new Error('unexpected live.json format');
   if (!GAZ) gazetteer();
   const now = Date.now(), at = Date.parse(D.generated) || now, items = [];
-  for (const it of D.items) {
+  for (const it of D.items) { // cam: a camera that is always on
     if (!/^[\w-]{11}$/.test(it?.v) || typeof it.t !== 'string' || !(it.p > 0)) continue;
     if (now - at > 3 * 3600e3 && now - it.p * 1e3 < 72 * 3600e3) continue; // the list is hours old: news streams have probably ended, cameras run on
     const ch = D.channels[it.c] || {}, cs = [...placesIn(capsFix(it.t)).cs];
-    items.push({ v: it.v, t: it.t, p: it.p, ch: String(ch.name || 'YouTube'), x: !!it.x, f: fold(it.t).replace(/\bin (?:a )?landslide\b|\blandslide (?:win|victory|defeat|vote|election)\b/gi, ''), // votes, not hillsides
+    items.push({ v: it.v, t: it.t, p: it.p, d: typeof it.d === 'string' ? it.d : '', ch: String(ch.name || 'YouTube'), us: !!ch.us, x: !!it.x, cam: now - it.p * 1e3 > 96 * 3600e3 || /\b24\/7\b|\bcam(?:era)?\b/i.test(it.t), f: fold(it.t).replace(/\bin (?:a )?landslide\b|\blandslide (?:win|victory|defeat|vote|election)\b/gi, ''), // votes, not hillsides
       g: fold(typeof it.d === 'string' ? it.d : ''), w: telling(it.t), cs: !cs.length && ch.us ? [USA] : cs });
   }
   liveData = { at, items }; liveHits.clear();
   setStatus('live', 'ok', `${pl(items.length, 'live stream')} from ${D.channels.filter(c => c.ok).length} of ${D.channels.length} channels, collected ${ago(at)}`);
-  liveRefresh();
+  liveRefresh(); // the LIVE marks follow: every feed ends with scheduleThreat
 }
 function liveRefresh(places) { // new streams show up in an open window; one you chose, or that is playing, stays
   if (pip.hidden || !M.ev) return;
@@ -4088,11 +4134,28 @@ const COMMON = new Set(('people killed dead death dies died injured injuries wou
 const telling = t => new Set(fold(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !STOP.has(w) && w.length > 2 && !/^20\d\d$/.test(w)).map(root).filter(w => !COMMON.has(w)));
 const AREA_WORD = /\s+(?:Strip|Oblast|Province|State|Governorate|Region|District|Department|Prefecture|Raion)$/; // "Gaza Strip" is Gaza in a title
 function mediaEv(e) { return e.kind === 'storm' ? { ...(e.ref || e), kind: 'storm' } : e.ref ? { ...e.ref, kind: e.ref.kind || e.kind } : e; } // a top event as its card sees it
-function liveFor(ev, I) { // an event's live streams, best first
-  if (!liveData || !ev || ev.kind === 'launch') return []; // a launch has its own webcasts
+const NO_MISSION = /^(?:unknown|progress|group|demo|flight|test|mission|cargo|crew)$/i;
+function launchFit(l, it) { // how well a stream fits a launch: its rocket or mission is named, or only who launches it; 1 for a camera that watches its pad
+  const now = Date.now(), h = (it.p * 1e3 - l.net) / 3600e3, has = w => w.length > 2 && new RegExp(`(^|[^\\p{L}\\p{N}])${reEsc(fold(w))}(?![\\p{L}\\p{N}])`, 'iu').test(it.f);
+  if (it.cam) return /Canaveral|Kennedy/.test(l.loc) && /(?:Canaveral|Kennedy).*(?:launch|rocket)/i.test(it.f) && l.net - now < 2 * 3600e3 && now - l.net < 1800e3 ? 1 : 0;
+  if (h < -16 || h > 30 || OVER_RE.test(it.t) || !/launch|lift.?off|rocket|booster|splashdown|re-?entry|return from space|\bcatch/i.test(it.f)) return 0;
+  const no = s => /\bflight (\d+)/i.exec(s)?.[1], a = no(it.f), b = no(l.name), [rocket, mission = ''] = l.name.split(/\s*\|\s*/), m = mission.split(/[\s,(]+/)[0];
+  if (a && b && a !== b) return 0;
+  const r = rocket.replace(/\s+Block\s+\d.*$|\s+v\d.*$/i, '').replace(/^(\S+)\s+[\d.]+\w?$/, '$1'); // Falcon 9 Block 5: Falcon
+  return (has(r) ? 6 : 0) + (m.length > 4 && !NO_MISSION.test(m) && has(m) ? 6 : 0) + (a && a === b ? 6 : 0) + (has(l.provider.replace(/\s+\(.*\)$/, '')) ? 2 : 0);
+}
+function liveFor(ev, I, all) { // an event's live streams, best first: the first four, or all of them
+  if (!liveData || !ev) return [];
+  if (ev.kind === 'live') return liveData.items.filter(it => ev.vs.includes(it.v) && told.get(it.v) !== 'over').sort((a, b) => ev.vs.indexOf(a.v) - ev.vs.indexOf(b.v)).slice(0, all ? 99 : 6); // a place with streams of its own
   const kind = ev.kind === 'gdacs' ? ev.type : ev.kind, volcano = kind === 'volcano' || kind === 'VO', W = kind === 'wiki' ? telling(ev.text) : null;
   const key = evKey(ev) + (COUNTRIES ? '|c' : '') + (PLACES ? '|p' : '');
-  if (liveHits.has(key)) return liveHits.get(key);
+  const hits = () => all ? liveHits.get(key) : liveHits.get(key).slice(0, 4);
+  if (liveHits.has(key)) return hits();
+  if (kind === 'launch') {
+    const fit = it => { const n = launchFit(ev, it); return n > 1 && launches.some(l => { const o = l.id !== ev.id ? launchFit(l, it) : 0; return o > n || (o === n && Math.abs(l.net - it.p * 1e3) < Math.abs(ev.net - it.p * 1e3)); }) ? 0 : n; }; // the launch it fits best, or the nearest in time
+    liveHits.set(key, liveData.items.filter(it => told.get(it.v) !== 'over').map(it => [fit(it), it]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || b[1].p - a[1].p).map(x => x[1]));
+    return hits();
+  }
   I ||= mediaInfo(ev);
   const B = '(^|[^\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
   const names = I.names.flatMap(([s, re]) => { // titles lose their accents here, and some are in capitals; "Nyala, Sudan" is Nyala in a title
@@ -4120,7 +4183,7 @@ function liveFor(ev, I) { // an event's live streams, best first
   }
   const now = Date.now() / 1e3, shake = I.start && /^(?:quake|EQ|TS)$/.test(kind), out = [];
   for (const it of liveData.items) {
-    if (told.get(it.v) === 'over' || /,\s*(?:and\s+)?more\W*$/i.test(it.f)) continue; // it has ended, or it is a show about everything
+    if (told.get(it.v) === 'over' || OVER_RE.test(it.t) || /,\s*(?:and\s+)?more\W*$/i.test(it.f)) continue; // it has ended, or it is a show about everything
     const T = it.f, n = names.findIndex(([re, up]) => re.test(T) || up.test(T)), cc = it.cs.filter(c => I.cs.has(c)), elsewhere = it.cs.length && I.cs.size && !cc.length;
     const named = n >= 0 && (!elsewhere || kind === 'storm' || kind === 'TC'), inT = !!topic?.test(T), about = inT || (!!it.g && !!topic?.test(it.g));
     let ok = false, same = 0;
@@ -4138,17 +4201,151 @@ function liveFor(ev, I) { // an event's live streams, best first
     else ok = named ? about || VIEW_RE.test(T) : (kind === 'WF' ? HAZARD.fire.test(T) : inT) && cc.length > 0 && !(mag < 5.5) && near(it); // quakes, floods, droughts, big fires; a small quake must be named
     if (ok) out.push([(named ? 4 : 0) + (inT ? 3 : about ? 1 : 0) + (cc.length ? 2 : 0) + Math.min(same, 4) + (now - it.p < 12 * 3600 ? 1 : 0), it]);
   }
-  out.sort((a, b) => b[0] - a[0] || b[1].p - a[1].p);
-  const hit = out.slice(0, 4).map(o => o[1]); liveHits.set(key, hit);
-  return hit;
+  liveHits.set(key, out.sort((a, b) => b[0] - a[0] || b[1].p - a[1].p).map(o => o[1]));
+  return hits();
 }
 function liveTitle(s) { // a stream's title without the channel's trimmings: "LIVE: Kanlaon volcano erupts | Reuters" is "Kanlaon volcano erupts"
   let t = s.t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, ' ').replace(/\b24\/7\b|\b(?:in\s+)?(?:[48]K\s*)?(?:Ultra\s+)?HD\b|\b(?:in\s+)?[48]K\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  t = t.replace(/^(?:watch\s+)?live(?:\s+(?:now|stream|coverage|updates?|view|cam))?\s*[:|–—-]+\s*/i, '');
+  t = t.replace(/^(?:watch\s+)?live(?:\s+(?:now|stream|coverage|updates?|view|cam))?\s*(?:\[[^\]]*\]\s*)?[:|–—-]+\s*/i, '');
+  t = t.replace(/\s*[-–—|:]\s+live\s+(?:updates?|breaking|news|coverage)\b[^|]*$/i, '');
   t = t.replace(/\s*[|–—]\s*[^|–—]*$/, m => /live|news|\btv\b|stream/i.test(m) || m.toLowerCase().includes(s.ch.toLowerCase()) ? '' : m);
   t = t.replace(/\s*[([]?\blive(?:\s+(?:stream|now|coverage))?[)\]]?\s*$/i, '').trim();
   return titleCase(t) || s.ch;
 }
+
+/* ---------- What is live now, and where ---------- */
+// Every event with a live stream gets a LIVE mark, and so do two kinds of streams that no feed has an event for:
+// cameras on volcanoes, and news channels showing something at a place that the title or the description names.
+// NASA's list leaves out many active volcanoes, so the ones with cameras, or that erupt often, are here.
+const VOLCANOES = ('Semeru -8.11 112.92|Bromo/Tengger -7.94 112.95|Kīlauea/Halemaʻumaʻu 19.42 -155.29|Mauna Loa 19.48 -155.61|Santa María/Santiaguito 14.76 -91.55|Fuego 14.47 -90.88|Pacaya 14.38 -90.6|Etna 37.75 15|Stromboli 38.79 15.21|Popocatépetl 19.02 -98.62|Merapi -7.54 110.45|Krakatau/Krakatoa -6.1 105.42'
+  + '|Kanlaon 10.41 123.13|Mayon 13.26 123.69|Taal 14.01 121|Bulusan 12.77 124.06|Sakurajima 31.59 130.66|Shinmoedake/Kirishima 31.93 130.86|Aso 32.88 131.1|Suwanosejima 29.64 129.71|Marapi -0.38 100.47|Lewotobi -8.54 122.78|Lewotolok -8.27 123.51|Dukono 1.7 127.88|Ibu 1.49 127.63|Karangetang 2.78 125.41|Raung -8.12 114.06|Agung -8.34 115.51'
+  + '|Sundhnúkur/Reykjanes/Grindavík 63.88 -22.38|La Palma/Cumbre Vieja 28.57 -17.83|Piton de la Fournaise -21.24 55.71|Nyiragongo -1.52 29.25|Erta Ale 13.6 40.67|Villarrica -39.42 -71.93|Cotopaxi -0.68 -78.44|Reventador -0.07 -77.65|Sangay -2 -78.34|Nevado del Ruiz 4.89 -75.32|Sabancaya -15.79 -71.86|Poás 10.2 -84.23|Masaya 11.98 -86.17'
+  + '|Whakaari/White Island -37.52 177.18|Yasur -19.53 169.45|Great Sitkin 52.08 -176.13|Pavlof 55.42 -161.89|Klyuchevskoy 56.06 160.64|Sheveluch/Shiveluch 56.65 161.36').split('|').map(s => { const [, n, lat, lon] = /^(.+) (\S+) (\S+)$/.exec(s); return { names: n.split('/'), lat: +lat, lon: +lon }; });
+const WORLD_TV = /^(?:Reuters|Associated Press|Al Jazeera English|BBC News|DW News|France 24|Euronews|Sky News|Channel 4 News|TRT World|TVP World|i24NEWS|Africanews|CNA|NHK World)$/; // they stream scenes and speeches from around the world
+const HOME_TV = { 'TVC News': 'Nigeria', WION: 'India', NDTV: 'India', 'India Today': 'India', 'DD India': 'India', 'ABS-CBN News': 'Philippines', 'GMA News': 'Philippines', 'ABC News Australia': 'Australia', 'CBC News': 'Canada', 'Global News': 'Canada' }; // they seldom name their own country
+const TV_NAME = /\b(?:France 24|NHK World(?:-Japan)?|Africanews|Euronews|(?:TRT|TVP) World|Al Jazeera(?: English)?|(?:BBC|Sky|DW|AP|ABC|CBS|NBC|CBC|GMA|Global) News|ABC News Australia|DD India)\b/gi; // not places
+const SHOW_RE = /\bS\d+ ?E\d+\b|\bEurope ?(?:Today|Tonight)\b|\b(?:Mornings?|Breakfast|The Wrap) with\b|[|–—-]\s*(?:Mornings?|Breakfast|The Wrap)\b|\bheadlines\b|\b(?:latest|top|breaking) (?:breaking )?(?:news|stories)\b|\bnews (?:now|live|hour|bulletin)\b|\bspecial (?:broadcast|edition|report|coverage)\b|\blive broadcast\b|\bquestion period\b|\bfull episode\b|,\s*(?:and\s+)?more\W*$/i; // the day's news from a studio, not a place
+const OVER_RE = /\bin full\b|\bas it happened\b|\breplay\b|\bscrubbed\b|\bfull (?:video|coverage|audio|speech|remarks)\b|\|\s*full\s*$/i; // the title says it is a recording
+const SCENE_RE = /shooting|shooter|gunman|gunmen|explosion|explod|\bblast|\battack|hostage|\bcrash|derail|collapse|\bfires?\b|wildfire|bushfire|evacuat|\briot|protest|flood|landslide|quake|tsunami|tornado|hurricane|cyclone|typhoon|blizzard|winter storm|erupt|manhunt|standoff|stampede/i; // something is happening there
+const LATER_RE = /sentenc|charged|\btrial\b|hearing|inquiry|anniversar|remember|verdict|\bcourt\b|testif|lawsuit|years? (?:after|since|on|later)\b|explain|analysis|interview|documentary/i; // or this is about it, later and elsewhere
+const NOT_WHERE = /\b(?:Trump|Carney|Poilievre|Sheinbaum|Bukele|Lula|Bolsonaro|Milei|Noboa|Starmer|Macron|Le Pen|Bardella|Merz|Meloni|Tusk|Nawrocki|Fico|Zelensk(?:yy?|iy)|Putin|Lukashenko|Pashinyan|Aliyev|Vucic|Erdogan|Netanyahu|(?:al-)?Sharaa|Khamenei|Pezeshkian|Sisi|Ruto|Museveni|Kagame|Tshisekedi|Tinubu|Mnangagwa|Ramaphosa|Xi Jinping|Lai Ching-te|Lee Jae-myung|Kim Jong[ -][Uu]n|Modi|Prabowo|Albanese|Luxon|NASA|FBI|CIA|ICE|GOP)\b/g; // these name a country, not where something is
+const US_SEAT = 'Washington', SEATS = [ // seats of power and landmarks that titles name instead of a city
+  [/\b(?:Capitol\b|Congress\b(?! Party)|Senate\b(?! (?:race|candidate|seat))|House (?:votes?|debates?|pass(?:es)?|approves?|rejects?|hearing|committee|panel|floor|speaker|democrats?|democratic|republicans?|judiciary|oversight|intelligence)\b)/i, US_SEAT, 'the US Capitol', 38.8899, -77.0091],
+  [/\b(?:White House|Oval Office|Rose Garden)\b/i, US_SEAT, 'the White House', 38.8977, -77.0365], [/\bSupreme Court\b/i, US_SEAT, 'the US Supreme Court', 38.8906, -77.0044], [/\bPentagon\b/i, US_SEAT, 'the Pentagon', 38.8719, -77.0563],
+  [/\b(?:UN|U\.N\.|United Nations) (?:Security Council|General Assembly|headquarters)\b|\bUNGA\b/i, 'New York', 'the UN headquarters', 40.7489, -73.968], [/\bTimes Square\b/i, 'New York', 'Times Square', 40.758, -73.9855],
+  [/\bEU (?:leaders|summit|Commission|Council|foreign ministers|headquarters)\b|\bEuropean (?:Commission|Council)\b/i, 'Brussels', 'the EU institutions', 50.8427, 4.3827], [/\bDowning Street\b|\bHouse of (?:Commons|Lords)\b|\bPMQs\b/i, 'London', 'Westminster', 51.501, -0.1262],
+  [/\bKremlin\b|\bRed Square\b/i, 'Moscow', 'the Kremlin', 55.752, 37.6175], [/\bAngelus\b|\bUrbi et Orbi\b|\bSt\.? Peter's (?:Square|Basilica)\b|\bPope\b.*\b(?:Mass|audience|blessing|vigil)\b/i, 'Vatican', "St Peter's Basilica", 41.9022, 12.4539],
+  [/\bLAX\b/, 'Los Angeles', 'Los Angeles airport', 33.9416, -118.4085], [/\bMar-a-Lago\b/i, 'Palm Beach', 'Mar-a-Lago', 26.6771, -80.037], [/\bStrait of Hormuz\b/i, 'Strait of Hormuz', '', 26.57, 56.25]];
+const IN = '(?:in|at|near|outside|inside|off|over|across|around|capital)', THE = "\\s+(?:(?:a|an|the|downtown|central|northern|southern|eastern|western)\\s+)*"; // "outside a New York court", "the capital Berlin"
+function streamSpot(it) { // where a stream is, as far as its title and description say; null when they don't
+  if (it.at !== undefined) return it.at;
+  const world = WORLD_TV.test(it.ch), clean = t => fold(capsFix(t)).replace(TV_NAME, ' '), T = clean(liveTitle(it)), D = clean(it.d).slice(0, 220), cap = n => PLACES.caps.find(c => c.country === n && c.cap & 1) || PLACES.caps.find(c => c.country === n);
+  const here = (t, L, how = IN) => L.find(p => [p.name, p.label, ...p.aliases].some(n => new RegExp(`\\b${how}${THE}${reEsc(fold(n))}(?![\\p{L}\\p{N}])`, 'iu').test(t))); // "in Kyiv", not only "Kyiv"
+  const city = p => p && { lat: p.lat, lon: p.lon, name: p.label, where: p.label + (p.country && niceName(p.country) !== p.label ? ', ' + niceName(p.country) : ''), ptype: p.kind };
+  const land = n => { const c = cap(n); return c && { lat: c.lat, lon: c.lon, name: niceName(n), where: niceName(n), ptype: 'country' }; };
+  const own = t => [...placesIn(t.replace(NOT_WHERE, ' ')).cs], own0 = own(T);
+  const seat = t => { for (const [re, name, what, lat, lon] of SEATS) { const m = re.exec(t); if (!m) continue;
+    if (name === US_SEAT && ([...placesIn(t.slice(Math.max(0, m.index - 16), m.index)).cs].some(c => c !== USA) || (t === D && own0.some(c => c !== USA)) || (/supreme/i.test(m[0]) && !csT.has(USA)))) continue; // the Philippine Senate, India's Supreme Court
+    return { lat, lon, name, where: what ? `${what}, ${name}` : name, ptype: 'site' }; } };
+  const csT = placesIn(T).cs, home = it.us ? USA : HOME_TV[it.ch]; if (home && !csT.size) csT.add(home); // the Northeast is not Iceland's
+  const inT = placesInText(T, csT), one = inT.length && inT.every(p => gcDist(p.lat, p.lon, inT[0].lat, inT[0].lon) < Math.max(300, inT[0].radius || 0)) ? inT[0] : null;
+  if (!/\p{L}{3}/u.test(T.replace(/\b(?:watch|live|now|news|world|tv|stream|english|online|channel|24)\b/gi, ''))) return it.at = null; // a channel's own round-the-clock stream
+  const said = /^\P{L}*live\s*\[([^\]\d]{3,28})\]/iu.exec(it.t)?.[1], at = said && ['', ' State', ' Province'].map(x => placesInText(titleCase(said) + x, csT)[0]).find(Boolean); if (at) return it.at = city(at); // "LIVE [KANO]: …"
+  if (!world) return it.at = SCENE_RE.test(T) && !LATER_RE.test(T) && (T.match(/,/g) || []).length < 2 ? city(here(T, inT) || one) || null : null; // a national channel is mostly about home: only when something is happening at a place it names
+  const inD = placesInText(D, placesIn(D).cs), lands = t => own0.concat(own(t)).filter((n, i, a) => a.indexOf(n) === i && [...GAZ].some(([w, to]) => to.length === 1 && to[0] === n && new RegExp(`\\b(?:${IN}|from)${THE}${reEsc(w)}(?![\\p{L}\\p{N}])`, 'u').test(t)));
+  const inland = lands(T);
+  return it.at = city(here(T, inT)) || seat(T) || city(one) || city(here(D, inD) || here(D, inD, 'from')) || (inland.length === 1 && land(inland[0])) || seat(D)
+    || (own0.length === 1 ? land(own0[0]) : !own0.length && lands(D).length === 1 ? land(lands(D)[0]) : null) || null;
+}
+const TALK = new Set(('press conference speak speech remark address brief briefing statement announce announcement coverage ceremony question answer full deliver talk event visit protest protester rally '
+  + 'storm chaser chase tornado hurricane landfall easter severe weather threat winter snow rain heavy massive major dangerous wind hail flood risk warning outbreak impact coast '
+  + 'break ground right alert update court trial case sentence sentencing face lay plan vote session hearing senate congress house parliament committee camera scene view').split(' ').map(root)); // two speeches, two storms or two hearings are not one story
+const storyWords = it => it.sw ||= new Set([...telling(liveTitle(it))].filter(w => !TALK.has(w)));
+const hosts = lv => { const c = [...new Set(lv.map(s => s.ch))]; return c.length > 1 ? `${c[0]} and ${c.length - 1} more` : c[0]; };
+function tagName(ev) { // a word or two beside LIVE on the globe
+  const n = { live: () => ev.name.replace(AREA_WORD, ''), volcano: () => ev.title.split(',')[0].replace(/\s+Volcano\b.*$/i, ''), fire: () => 'Wildfire', launch: () => ev.name.split('|')[0].replace(/\s+Block\s+\d.*$/i, ''), quake: () => `M${(+ev.mag).toFixed(1)} quake`, storm: () => ev.name || ev.title,
+    gdacs: () => ev.type === 'TC' ? titleCase(ev.eventname || ev.title) : shortPlace(ev.country), wiki: () => ev.refined || ev.place, nws: () => ev.event, who: () => ev.placeName || ev.where }[ev.kind]?.();
+  return clip(String(n || '').trim(), 24);
+}
+let liveSpots = []; // { e, ev: the event and as its card sees it, n: its live views, title, sub, tag, rank }
+function findLive(pool) {
+  const out = [], used = new Set(), now = Date.now(), shown = S.layers.live && liveData;
+  const add = (e, rank, sub, title) => { // an event joins when it has a stream that no earlier one has
+    const ev = mediaEv(e), lv = liveFor(ev, null, true); if (!lv.some(s => !used.has(s.v))) return;
+    lv.forEach(s => used.add(s.v));
+    out.push({ e, ev, n: Math.min(lv.length, ev.kind === 'live' ? 6 : 4), title: title || e.title || e.name, sub: sub(lv), tag: tagName(ev), rank: rank(lv) });
+  };
+  if (shown) {
+    for (const e of pool) add(e, () => 0, lv => `${hosts(lv)} · ${e.meta}`);
+    for (const l of launches) if (l.net - now < 16 * 3600e3) add(l, () => 0, lv => `${hosts(lv)} · ${l.net < now ? l.statusName || 'launched' : countdown(l.net)} · ${l.loc}`);
+    const cam = v => { const dark = sunElevation(v.lat, v.lon, new Date()) < -6; add(v, lv => lv.some(s => !s.cam) ? 1 : 2, lv => `${lv.every(s => s.cam) ? 'Live camera · ' : ''}${hosts(lv)}${dark ? ' · dark there now' : ''}`); }; // a news channel there means more than a camera that is always on
+    eonetData.volcanoes.forEach(cam);
+    for (const v of VOLCANOES) {
+      if (eonetData.volcanoes.some(e => gcDist(e.lat, e.lon, v.lat, v.lon) < 12)) continue;
+      const land = COUNTRIES && countryAt(COUNTRIES, v.lat, v.lon)?.name;
+      cam({ kind: 'volcano', cam: true, id: 'cam:' + v.names[0], title: `${v.names[0]} Volcano${land ? ', ' + niceName(land) : ''}`, lat: v.lat, lon: v.lon, t: new Date() });
+    }
+    const rest = now - liveData.at > 90 * 60e3 ? [] : liveData.items.filter(it => !it.cam && !used.has(it.v) && told.get(it.v) !== 'over' && now - it.p * 1e3 < 12 * 3600e3 && !SHOW_RE.test(liveTitle(it)) && !OVER_RE.test(it.t)).sort((a, b) => b.p - a.p); // a news stream ends within hours
+    if (rest.length && !PLACES) wantPlaces(); // comes back here once the place names are in
+    else if (rest.length) {
+      if (!PLACE_IDX) PLACE_IDX = placeIndex();
+      const G = [];
+      for (const it of rest) { const at = streamSpot(it), g = at && G.find(g => gcDist(g.at.lat, g.at.lon, at.lat, at.lon) < 30); if (g) { g.its.push(it); if (g.at.ptype === 'country') g.at = at; } else if (at) G.push({ at, its: [it] }); } // one mark for a place, however many streams it has
+      const same = (a, b, here) => { const A = storyWords(a), B = storyWords(b), n = [...A].filter(w => B.has(w) && !here.has(w)).length; return n > 1 && n >= 0.4 * Math.min(A.size, B.size); };
+      const placed = G.map(g => ({ g, its: [...g.its], here: telling(g.at.where), land: COUNTRIES && countryAt(COUNTRIES, g.at.lat, g.at.lon)?.name }));
+      for (const it of rest) if (!streamSpot(it)) placed.find(x => (!it.cs.length || !x.land || it.cs.includes(x.land)) && x.its.some(o => same(it, o, x.here)))?.g.its.push(it); // the same story from a channel that doesn't say where
+      for (const { at, its } of G) add({ kind: 'live', id: at.name, title: liveTitle(its[0]), vs: its.map(i => i.v), t: new Date(its[0].p * 1e3), ch: its[0].ch, d: its[0].d, ...at }, () => its.some(i => WORLD_TV.test(i.ch)) ? 1 : 1.5, lv => `${hosts(lv)} · ${at.where} · started ${ago(its[0].p * 1e3)}`);
+    }
+  }
+  liveSpots = out.sort((a, b) => a.rank - b.rank).slice(0, 24); drawLive();
+  const s = M.ev?.kind === 'live' && liveSpots.find(s => s.ev.id === M.ev.id && s.ev.kind === 'live'); if (s && s.ev.vs.join() !== M.ev.vs.join()) { M.ev.vs = s.ev.vs; liveRefresh(); } // the open window follows
+}
+function liveSub(ev) { // under the title of a place with streams of its own
+  const lv = liveFor(ev); return lv.length ? `${lv.length > 1 ? pl(lv.length, 'live stream') : 'Live on ' + lv[0].ch} · started ${ago(lv[0].p * 1e3)}` : `The stream on ${ev.ch} has ended`;
+}
+function openLive(s) { // a LIVE mark, or a row of "Live now": its card, and the live view
+  M.tab = 'live'; openEvent(s.e); sheetAway();
+  if (popup._ev) openMedia(popup._ev); // on a phone the view covers the card
+}
+
+/* ---------- LIVE marks on the globe (clicks are read from the canvas, like the city names) ---------- */
+const liveBtn = $('#liveBtn');
+let liveTags = [], liveHover = null; // { s: the spot, it: its point, el, w and w0: how wide with and without its name, box: where it is now }
+function drawLive() {
+  const list = liveSpots.filter(s => s.ev.lat != null), old = new Map(liveTags.map(t => [t.key, t]));
+  const items = list.map(s => ({ lat: +s.ev.lat, lon: +s.ev.lon, spot: s, size: 13, color: '#ff3b4f', pulse: true }));
+  jitter(items); pts.live.setData(items);
+  liveTags = list.map((s, i) => {
+    const key = evKey(s.ev), t = old.get(key) || { key, el: document.createElement('div') }; old.delete(key);
+    if (t.name !== s.tag) { t.name = s.tag; t.el.className = 'lt'; t.el.innerHTML = `<em>Live</em>${s.tag ? `<b>${esc(s.tag)}</b>` : ''}`; $('#labels').append(t.el); t.el.style.display = 'block'; t.w = t.el.offsetWidth; t.w0 = t.el.firstChild.offsetWidth; }
+    return Object.assign(t, { s, it: items[i] }); // it stays where it is, and clickable, until the next frame
+  });
+  for (const t of old.values()) { t.el.remove(); if (liveHover === t) liveHover = null; }
+  cityLabelsDirty = true; showLiveBtn();
+}
+function showLiveBtn() { // the count in the top bar: most of the marks are on the far side of the globe
+  const n = S.layers.live ? liveSpots.length : 0; liveBtn.hidden = !n;
+  if (n && liveBtn._n !== n) { liveBtn._n = n; liveBtn.querySelector('b').innerHTML = `${n} <span class="wide">to watch</span><span class="slim">live</span>`; }
+}
+function updateLiveTags() { // above its point, or higher or below where the name of an alert or cyclone is; without its own name, or not at all, where an earlier mark in the list is in the way
+  const horizon = 1 / camera.position.length(), names = [], marks = [], hit = (b, L) => L.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]); _c.copy(camera.position).normalize();
+  for (const o of labels) if (o.on && (o.group === 'gdacs' || o.group === 'storms')) {
+    const w = (o.w ||= o.el.offsetWidth) / 2 + 2, h = (o.h ||= o.el.offsetHeight) / 2 + 1, y = o.y - (o.group === 'gdacs' ? 22 : 0); names.push([o.x - w, y - h, o.x + w, y + h]);
+  }
+  for (const t of liveTags) {
+    const v = ptPos(t.it, _lv), th = (v.dot(_c) / v.length() - horizon) / Math.max(1e-9, 1 - horizon); let box = null, named = true;
+    if (S.layers.live && th > 0.03) {
+      const r = t.it.size * clamp(3 / camera.position.distanceTo(v), 0.8, 2.6) / 2; v.project(camera);
+      const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, ups = [-r - 20, -34, -52, r + 5].map(d => y + d);
+      const at = w => { let b; for (const u of ups) { b = [x - w / 2 - 3, u - 2, x + w / 2 + 3, u + 18]; if (!hit(b, names)) break; } return b; }, no = b => hit(b, marks) || b[2] < 0 || b[0] > innerWidth || b[3] < 0 || b[1] > innerHeight;
+      box = at(t.w); if (t !== liveHover && no(box)) { named = false; box = at(t.w0); if (no(box)) box = null; }
+      if (box) { marks.push(box); t.el.classList.toggle('s', !named); t.el.style.transform = `translate(${(box[0] + 3).toFixed(1)}px,${(box[1] + 2).toFixed(1)}px)`; t.el.style.opacity = clamp(th * 8, 0, 1); }
+    }
+    t.box = box; const show = box ? 'block' : 'none'; if (t.el.style.display !== show) t.el.style.display = show;
+  }
+}
+const liveTagAt = (x, y, pad = 0) => liveTags.find(t => t.box && x >= t.box[0] - pad && x <= t.box[2] + pad && y >= t.box[1] - pad && y <= t.box[3] + pad) || null;
+
 /* YouTube's player answers questions by message: is this stream live, over, or not allowed to play here? */
 let ytTimer = 0;
 function askPlayer() { // until it answers
@@ -4169,9 +4366,14 @@ function onPlayer(e) {
 }
 addEventListener('message', onPlayer);
 function streamIs(v, what) {
-  if (told.get(v) === what || !M.ev || M.ev.kind === 'launch') return; // a launch's webcasts come from Launch Library, over or not
+  if (told.get(v) === what || !M.ev) return;
   told.set(v, what); liveHits.clear(); scheduleThreat(); // the LIVE marks follow
+  if (what === 'over') { // the open card and window say so
+    const b = popup.querySelector('.pp-media'), ev = popup._ev; if (b && ev) { b.innerHTML = mediaLabel(ev); if (ev.kind === 'live') popup.querySelector('.pp-h small').textContent = liveSub(ev); }
+    pq('.pip-t small').textContent = mediaHead(M.ev)[1];
+  }
   if (pip.hidden || M.live !== 'v:' + v) return;
+  if (what === 'over') toast('That live stream has ended', 4000);
   if (M.pickFor !== M.key) { M.lv = liveFor(M.ev, M.I); M.live = null; if (M.tab === 'live') renderLive(); } // the window chose it: on to the next view
   else if (what === 'x') playLive(M.live); // you chose it: a link to it on YouTube
   liveTab(); setCounts(); if (M.tab === 'live') renderChips();
@@ -4196,14 +4398,16 @@ function mediaHead(ev) { // the window's title and subtitle
     case 'storm': return [ev.title || ev.name, `${catOf(ev.kts)[1]}${ev.kts ? ' · ' + Math.round(ev.kts) + ' kt' : ''}`];
     case 'space': { const w = spaceWx || {}; return ['Space weather', `Geomagnetic G${w.G ?? 0} · solar radiation S${w.S ?? 0} · radio R${w.R ?? 0}${w.kp != null ? ' · Kp ' + w.kp.toFixed(1) : ''}`]; }
     case 'fire': return [ev.title, `Wildfire · updated ${ago(ev.t)}`];
-    case 'volcano': return [ev.title, `Volcano · updated ${ago(ev.t)}`];
+    case 'volcano': return [ev.title, `Volcano · ${ev.cam ? 'live camera' : 'updated ' + ago(ev.t)}`];
+    case 'live': return [clip(ev.title, 110), `${liveFor(ev).length ? 'Live now' : 'Was live'} · ${ev.where}`];
   }
   return [ev.title || 'Event', ''];
 }
+const COUNTRY_KEYS = new Set([...REGION_OF.keys()].map(n => norm(niceName(n))));
 function mediaInfo(ev) { // what to look for: topic words, names, countries, the nearest place, and how wide a satellite view to take
   const I = { topic: null, names: [], wiki: [], cs: new Set(), place: null, need: false, span: 3, near: true, band: 'true', fires: false, sat: ev.lat != null, start: null };
-  const isCountry = s => !!COUNTRIES?.byName.get(norm(s)) || [...REGION_OF.keys()].some(n => norm(niceName(n)) === norm(s));
-  const name = (s, ci = false, wiki = false) => { s = String(s || '').replace(/\s+/g, ' ').trim(); if (s.length < 3 || isCountry(s) || I.names.some(n => n[0] === s)) return; I.names.push([s, new RegExp(`(^|[^\\p{L}\\p{N}])${reEsc(s)}(?![\\p{L}\\p{N}])`, ci ? 'iu' : 'u')]); if (wiki) I.wiki.push(s); };
+  const isCountry = s => !!COUNTRIES?.byName.get(norm(s)) || COUNTRY_KEYS.has(norm(s));
+  const name = (s, ci = false, wiki = false) => { s = String(s || '').replace(/\s+/g, ' ').trim(); if (s.length < 3 || isCountry(s) || I.names.some(n => fold(n[0]) === fold(s))) return; I.names.push([s, new RegExp(`(^|[^\\p{L}\\p{N}])${reEsc(s)}(?![\\p{L}\\p{N}])`, ci ? 'iu' : 'u')]); if (wiki) I.wiki.push(s); };
   let text = '';
   switch (ev.kind) {
     case 'quake': {
@@ -4223,7 +4427,7 @@ function mediaInfo(ev) { // what to look for: topic words, names, countries, the
     }
     case 'fire': case 'volcano': {
       const [head, where] = String(ev.title || '').split(/\s*,\s*/); text = ev.title; I.start = ev.kind === 'fire' ? new Date(ev.t - 6 * DAY) : null; I.fires = true;
-      if (ev.kind === 'volcano') { I.topic = TOPIC.volcano; I.span = 0.6; name(head.replace(/\s+Volcan(?:o|ic)\b.*$/i, ''), false, true); }
+      if (ev.kind === 'volcano') { I.topic = TOPIC.volcano; I.span = 0.6; name(head.replace(/\s+Volcan(?:o|ic)\b.*$/i, ''), false, true); for (const v of VOLCANOES) if (gcDist(v.lat, v.lon, ev.lat, ev.lon) < 12) v.names.forEach(n => name(n)); } // NASA's Tengger Caldera is everyone else's Bromo
       else { I.topic = TOPIC.fire; I.span = 1.2; I.band = 'false'; I.need = true; const f = head.replace(/^(?:Wildfires?|Rx|Prescribed)\s*[-–:]?\s*/i, ''); if (/\bFire$/i.test(f) && f.split(' ').length <= 4) name(f, true); if (where) name(where); }
       break;
     }
@@ -4262,6 +4466,7 @@ function mediaInfo(ev) { // what to look for: topic words, names, countries, the
       break;
     }
     case 'space': I.topic = TOPIC.space; I.need = true; I.sat = false; I.near = false; break;
+    case 'live': text = `${ev.where}. ${ev.title}`; I.words = telling(ev.title); I.span = 1.2; I.near = false; I.sat = ev.ptype !== 'country' && NATURAL.some(k => HAZARD[k].test(ev.title)); if (ev.ptype !== 'country') name(ev.name, false, true); break;
   }
   try { if (!GAZ) gazetteer(); for (const c of placesIn(text, ev.kind === 'nws').cs) I.cs.add(c); } catch {}
   if (ev.lat != null && COUNTRIES && ev.kind !== 'space') { const c = countryAt(COUNTRIES, ev.lat, ev.lon); if (c) I.cs.add(c.name); }
@@ -4270,7 +4475,7 @@ function mediaInfo(ev) { // what to look for: topic words, names, countries, the
   const where = I.names[0]?.[0] || niceName([...I.cs][0] || '');
   I.q = { quake: `${where} earthquake`, gdacs: ev.type === 'TC' ? ev.title : `${I.names[0]?.[0] || ''} ${(GD_TYPE[ev.type] || '').toLowerCase()} ${niceName([...I.cs][0] || '')}`, fire: `${where} wildfire`, volcano: `${where} volcano`, storm: ev.title || ev.name,
     wiki: I.names.length ? I.names.slice(0, 2).map(n => n[0]).join(' ') : ev.text?.split(/\s+/).slice(0, 8).join(' '), who: `${(ev.disease || '').split(/\s+caused by|\s*[-–(]/)[0]} outbreak ${niceName([...I.cs][0] || '')}`,
-    launch: `${String(ev.name || '').split('|').pop().replace(/\(.*\)/, '').trim()} launch`, nws: `${ev.event} ${I.names[0]?.[0] || ''}`, space: 'geomagnetic storm aurora' }[ev.kind]?.replace(/\s+/g, ' ').trim() || '';
+    live: ev.title?.split(/\s+/).slice(0, 9).join(' '), launch: `${String(ev.name || '').split('|').pop().replace(/\(.*\)/, '').trim()} launch`, nws: `${ev.event} ${I.names[0]?.[0] || ''}`, space: 'geomagnetic storm aurora' }[ev.kind]?.replace(/\s+/g, ' ').trim() || '';
   return I;
 }
 const US_STATES = Object.fromEntries('AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming|PR Puerto Rico|GU Guam'.split('|').map(s => [s.slice(0, 2), s.slice(3)]));
@@ -4281,6 +4486,7 @@ function relatedNews(I) { // headlines about the event: its topic or its names, 
   for (const it of pool) {
     const t = it.t || '', d = it.d || '';
     let topic = 0, nm = 0;
+    if (I.words) { let n = 0; for (const w of telling(t)) if (I.words.has(w)) n++; if (n < 2) continue; scored.push([n, it]); continue; } // a stream's title: headlines that share two telling words with it
     if (I.topic) topic = I.topic.test(t) ? 3 : d && I.topic.test(d) ? 1 : 0;
     for (const [, re] of I.names) { if (re.test(t)) { nm = 4; break; } if (d && re.test(d)) nm = 2; }
     if (I.need === 'name' ? !nm : I.need ? !topic : !(topic || nm)) continue;
@@ -4297,15 +4503,18 @@ function relatedNews(I) { // headlines about the event: its topic or its names, 
 }
 function mediaFacts(ev) { // what the crawl shows when no headline mentions the event yet
   const [t, s] = mediaHead(ev);
-  const x = ev.kind === 'quake' ? `depth ${U.km(+ev.depth || 0)}` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : '';
+  const x = ev.kind === 'quake' ? `depth ${U.km(+ev.depth || 0)}` : ev.kind === 'gdacs' ? ev.sevText : ev.kind === 'launch' ? `${ev.statusName || ''} ${ev.orbit ? '· ' + ev.orbit : ''}` : ev.kind === 'nws' ? ev.headline : ev.kind === 'who' ? ev.title : ev.kind === 'live' ? ev.d : '';
   return [t, s, x, 'No headlines about it yet'].filter(Boolean).join('   ●   ');
 }
 
 /* ---------- opening, tabs and the crawl ---------- */
+function mediaLabel(ev) {
+  const lv = S.layers.media || S.layers.live ? liveFor(ev).length : 0; // it has a live stream of its own
+  const label = ev.kind === 'launch' && !lv ? 'Webcast &amp; photos' : ev.kind === 'space' ? (lv ? 'Live view &amp; the Sun' : 'The Sun live &amp; aurora') : /^(?:who|live|launch)$/.test(ev.kind) ? (lv ? 'Live view &amp; photos' : 'Live news &amp; photos') : lv ? 'Live view, satellite &amp; photos' : 'Live, satellite &amp; photos';
+  return (lv ? '<i class="lvd"></i>' : '▶ ') + label;
+}
 function mediaButton(ev) { // every event card gets a button for the window; on a computer it also opens by itself
-  const lv = S.layers.media ? liveFor(ev).length : 0; // it has a live stream of its own
-  const label = ev.kind === 'launch' ? 'Webcast &amp; photos' : ev.kind === 'space' ? (lv ? 'Live view &amp; the Sun' : 'The Sun live &amp; aurora') : ev.kind === 'who' ? (lv ? 'Live view &amp; photos' : 'Live news &amp; photos') : lv ? 'Live view, satellite &amp; photos' : 'Live, satellite &amp; photos';
-  popup.insertAdjacentHTML('beforeend', `<button class="mini pp-media" data-media>${lv ? '<i class="lvd"></i>' : '▶ '}${label}</button>`);
+  popup.insertAdjacentHTML('beforeend', `<button class="mini pp-media" data-media>${mediaLabel(ev)}</button>`);
   popup._ev = ev;
   if (S.layers.media && !phone()) openMedia(ev);
 }
@@ -4350,7 +4559,7 @@ function setCounts() {
 }
 function liveTab() { // the Live tab says what it holds: the event's own streams or satellite loop, the Sun, a webcast or news TV
   const n = liveNow(), k = M.ev.kind;
-  ptab('live').querySelector('span').textContent = k === 'space' ? (n ? 'Live' : 'Sun now') : k === 'launch' ? 'Webcast' : n || M.geo ? 'Live view' : 'Live TV';
+  ptab('live').querySelector('span').textContent = k === 'space' ? (n ? 'Live' : 'Sun now') : k === 'launch' && !n ? 'Webcast' : n || M.geo ? 'Live view' : 'Live TV';
   ptab('live').title = n ? `${pl(n, 'live stream')} of this event` : '';
 }
 function showTab(k) {
@@ -4391,7 +4600,7 @@ function liveList() { // the event's own live streams and satellite loops, a lau
   const out = [], seen = new Set();
   for (const s of M.lv) {
     const full = liveTitle(s), is = told.get(s.v); seen.add(s.v);
-    out.push({ k: 'v:' + s.v, name: clip(full, 36).replace(/[\s,;:–—-]+…$/, '…') + (is === 'over' ? ' (ended)' : ''), full: clip(full, 110), title: `${s.t}\n${s.ch} · ${is === 'over' ? 'ended' : 'on since ' + ago(s.p * 1e3)}`, vid: s.v, ch: s.ch, x: s.x || is === 'x', ev: true, over: is === 'over' });
+    out.push({ k: 'v:' + s.v, name: clip(full, 36).replace(/[\s,;:–—-]+…$/, '…') + (is === 'over' ? ' (ended)' : ''), full: clip(full, 110), title: `${s.t}\n${s.ch} · ${is === 'over' ? 'ended' : 'on since ' + ago(s.p * 1e3)}`, vid: s.v, ch: s.ch, x: s.x || is === 'x', ev: true, cam: s.cam, over: is === 'over' });
   }
   for (const k of M.geo?.keys || []) out.push({ k: 'sat:' + k, name: GEO_VIEWS[k][0], title: `${M.geo.name}, the last two hours in a loop: ${GEO_VIEWS[k][1]}`, sat: k });
   for (const v of M.vids?.yt || []) if (!seen.has(v.id)) out.push({ k: 'v:' + v.id, name: v.name, title: v.title, vid: v.id });
@@ -4403,8 +4612,10 @@ function liveChip(x) { return `<button data-live="${esc(x.k)}" class="${x.k === 
 function liveDefault() { // what the Live tab plays: your pick for this event, a launch's webcast, the event's own stream, the channel you were watching, the event from above, your usual channel for the region
   const L = liveList(), has = k => k && L.some(x => x.k === k);
   if (M.pickFor === M.key && has(M.pick)) return M.pick;
-  if (M.ev.kind === 'launch') return M.vids?.yt?.length ? 'v:' + M.vids.yt[0].id : null; // otherwise its countdown
-  const own = L.find(x => x.ev && !x.x && !x.over); if (own) return own.k; // one that may play only on YouTube waits for a click
+  const own = L.find(x => x.ev && !x.x && !x.over), web = M.ev.kind === 'launch' && M.vids?.yt?.length ? 'v:' + M.vids.yt[0].id : null; // one that may play only on YouTube waits for a click
+  if (web && (!own || own.cam || M.ev.live)) return web; // a launch's own webcast, unless only a news channel is known to be on
+  if (own) return own.k;
+  if (M.ev.kind === 'launch') return null; // its countdown
   if (TV[M.pick]) return M.pick;
   if (M.geo) return has(M.pick) ? M.pick : 'sat:' + M.geo.keys[0];
   return has(M.tvPrefs[M.region]) ? M.tvPrefs[M.region] : (TV_FOR[M.region] || TV_FOR.WORLD)[0];
@@ -4455,7 +4666,7 @@ async function launchVideos(ev, req) { // Launch Library lists webcasts only in 
   }
   if (req !== M.req) return;
   M.vids = v || { yt: [], ext: null };
-  if (M.tab === 'live') renderLive();
+  if (M.tab === 'live') { renderLive(); renderChips(); } // beside a news channel that is already playing
 }
 
 /* ---------- Satellite: before and after ---------- */
@@ -4513,7 +4724,7 @@ const GEO_SATS = [ // name, the longitude below it, km per pixel there (more whe
 const GEO_VIEWS = { color: ['Satellite', 'true colour by day, city lights by night'], day: ['Satellite', 'visible light, by day only'], heat: ['Fire heat', 'big fires glow red to white'], ir: ['Infrared', 'cold, high clouds stand out, day and night'] };
 const GEO_SPAN = { storm: 14, TC: 14, FL: 8, nws: 5, VO: 5, volcano: 5, WF: 5, fire: 5 }; // degrees of latitude in view
 function geoView(ev) { // storms, floods, volcanoes and fires can be watched from above
-  const t = ev.kind === 'wiki' && ev.cat === 'disaster' ? ev.text : '';
+  const t = ev.kind === 'wiki' && ev.cat === 'disaster' ? ev.text : ev.kind === 'live' && ev.ptype !== 'country' ? ev.title : '';
   const kind = ev.kind === 'gdacs' ? ev.type : t ? (/volcan|erupt/i.test(t) ? 'VO' : /wildfire|bushfire|forest fire/i.test(t) ? 'WF' : /cyclone|typhoon|hurricane|\bstorm|tornado|blizzard/i.test(t) ? 'TC' : /flood|landslide|mudslide|heavy rain/i.test(t) ? 'FL' : '') : ev.kind;
   const span = GEO_SPAN[kind]; if (!span || ev.lat == null) return null;
   const s = GEO_SATS.map(s => [s, Math.cos(ev.lat * DEG) * Math.cos(wrapLon(ev.lon - s[1]) * DEG)]).filter(([, c]) => c > 0.35) // within 70° of the point below it; further out it looks along the ground
@@ -4779,6 +4990,7 @@ const LAYERS = [
     ['travel', 'Travel advice', 'UK government risk rating by country', 'travel', 'fcdo'],
     ['launches', 'Rocket launches', 'Next 7 days worldwide', null, 'launches'],
     ['headlines', 'Breaking news ticker', 'Follows the region you zoom into (N)', null, 'headlines'],
+    ['live', 'Live views', 'LIVE marks on events, volcanoes and places being streamed now', null, 'live'],
     ['media', 'Event media window', 'Live TV, satellite and photos open when you click an event (M)', null, null],
   ] },
   { title: 'Hazards', items: [
@@ -4937,6 +5149,7 @@ panelBody.addEventListener('click', e => {
   if (t.dataset.edays) { S.filters.eventDays = +t.dataset.edays; saveSettings(); drawWiki(); renderPanel(); }
   if (t.dataset.ncat) { const k = t.dataset.ncat; S.filters.newsCats[k] = !S.filters.newsCats[k]; saveSettings(); drawWiki(); renderPanel(); updateLegend(); }
   if (t.dataset.ev) { const ev = threatTop[+t.dataset.ev]; if (ev) { if (ev.lat != null) flyTo(ev.lat, ev.lon, 2.2); openEvent(ev); sheetAway(); } }
+  if (t.dataset.lv) { const s = liveSpots[+t.dataset.lv]; if (s) { if (s.ev.lat != null) flyTo(s.ev.lat, s.ev.lon, 2.2); openLive(s); } }
   if (t.dataset.launch) { const l = launches[+t.dataset.launch]; if (l) { if (l.lat != null) flyTo(l.lat, l.lon, 2.2); showFeature(l); sheetAway(); } }
   if (t.id === 'resetAll') { try { localStorage.removeItem('wg-settings'); } catch {} location.reload(); }
 });
@@ -4949,7 +5162,7 @@ const loaded = new Set();
 const srcKey = { fires: 'eonet', volcanoes: 'eonet' };
 Object.assign(lazy, { gdacs: () => feed('gdacs', loadGdacs), conflict: () => feed('wiki', loadWiki), news: () => feed('wiki', loadWiki), outbreaks: () => feed('who', loadWho), travel: () => feed('fcdo', loadTravel), launches: () => feed('launches', loadLaunches), headlines: () => feed('headlines', loadHeadlines) });
 Object.assign(srcKey, { conflict: 'wiki', news: 'wiki', outbreaks: 'who', travel: 'fcdo' });
-lazy.media = () => feed('live', loadLive); srcKey.media = 'live'; // turning the media window on fetches the live streams
+lazy.media = lazy.live = () => feed('live', loadLive); srcKey.media = 'live'; // both use the list of live streams
 async function safe(fn, key) { try { await fn(); } catch (e) { setStatus(key, 'error', e.message); console.warn(key, e); scheduleThreat(); } }
 // one load per source at a time: a second Refresh (or the timer) joins the load already running instead of racing it
 const inflight = {};
@@ -4965,6 +5178,7 @@ function setLayer(key, on) {
   if (key === 'lightning') { on ? (L.fails = 0, connectLightning()) : (disconnectLightning(), setStatus('lightning', '', 'off')); }
   if (key === 'satbase') applyBase();
   if (key === 'media' && !on) closeMedia();
+  if (key === 'live') scheduleThreat(); // finds the marks, or takes them away
   if (key === 'radar' && !on && radar.anim) stopRadarAnim();
   applyVisibility(); renderPanel(); updateLegend();
 }
@@ -4980,13 +5194,14 @@ function applyVisibility() {
   if (stormLines) stormLines.visible = Ly.storms;
   aurora.visible = Ly.aurora;
   pts.quakes.visible = Ly.quakes; pts.fires.visible = Ly.fires; pts.volcanoes.visible = Ly.volcanoes;
-  for (const k of ['gdacs', 'conflict', 'news', 'outbreaks', 'launches']) pts[k].visible = !!Ly[k];
+  for (const k of ['gdacs', 'conflict', 'news', 'outbreaks', 'launches', 'live']) pts[k].visible = !!Ly[k];
   shells.travel.visible = Ly.travel && travelReady;
   if (borders) borders.visible = Ly.borders; graticule.visible = Ly.graticule;
   atmo.visible = Ly.atmosphere; stars.visible = Ly.stars; sunSprite.visible = Ly.stars;
   earthMat.uniforms.nightLights.value = Ly.nightLights ? 1 : 0; earthMat.uniforms.showTerm.value = Ly.terminator ? 1 : 0;
   controls.autoRotate = S.autorotate; $('#btnRotate').classList.toggle('on', S.autorotate); $('#btnRotate').setAttribute('aria-pressed', S.autorotate);
   newsBtn.hidden = !Ly.headlines; if (!Ly.headlines) toggleNews(false);
+  showLiveBtn();
   cityLabelsDirty = true;
 }
 function applyOpacity() {
@@ -5027,6 +5242,7 @@ function updateLegend() {
   if (S.layers.news && wikiEvents.length) for (const [k, v] of Object.entries(NEWS)) if (k !== 'conflict' && S.filters.newsCats[k]) ek.push(['', v[1], v[2]]);
   if (S.layers.outbreaks && whoPts.length) ek.push(['ring', '#46f0c0', 'Outbreak']);
   if (S.layers.launches && launches.length) ek.push(['sq', '#c9b6ff', 'Launch']);
+  if (S.layers.live && liveSpots.length) ek.push(['', '#ff3b4f', 'Live view']);
   if (ek.length) out.push(`<div class="lg glass"><b>Threats & events</b><div class="keys">${ek.map(([c, col, l]) => `<span><i class="${c}" style="--c:${col}${c === 'tri' ? '' : ';background:' + col}"></i>${l}</span>`).join('')}</div></div>`);
   if (S.layers.travel && travelReady) out.push(`<div class="lg glass"><b>UK travel advice</b><div class="keys">${['all', 'essential', 'allParts', 'essentialParts'].map(k => `<span><i class="${ADV[k].hatch ? 'hatch' : ''}" style="--c:${ADV[k].c};background:${ADV[k].c}"></i>${ADV[k].s}</span>`).join('')}</div></div>`);
   $('#legend').innerHTML = out.slice(0, 9).join('');
@@ -5049,6 +5265,7 @@ $('#btnRefresh').onclick = async () => {
   const bad = Object.keys(status).filter(k => status[k].state === 'error').length;
   toast(bad ? `Updated · ${pl(bad, 'source')} failed (see the Sources tab)` : 'Live data updated');
 };
+liveBtn.onclick = () => { $('#threatBtn').click(); panelBody.scrollTop += (panelBody.querySelector('#lnow')?.getBoundingClientRect().top ?? 0) - panelBody.getBoundingClientRect().top - 8; };
 $('#threatBtn').onclick = () => { if ($('#panel').classList.contains('hidden')) $('#btnPanel').click(); showPanelTab('threats'); };
 const tslider = $('#tslider');
 tslider.oninput = () => { sunOffsetH = +tslider.value; };
@@ -5157,7 +5374,7 @@ function frame(now) {
   flushStrikes(); lMat.uniforms.now.value = tS; lMat.uniforms.win.value = S.filters.lightningWindow * 60;
   auroraMat.uniforms.time.value = tS; for (const p of Object.values(pts)) { p.material.uniforms.time.value = tS; p.material.uniforms.jit.value = lift.j; }
   renderer.render(scene, camera);
-  guard('labels', () => { updateLabels(); updateCityLabels(now); });
+  guard('labels', () => { updateLabels(); updateLiveTags(); updateCityLabels(now); });
 }
 
 /* =====================================================================
@@ -5187,7 +5404,8 @@ window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
   media: M, openMedia, closeMedia, mediaInfo, relatedNews,
   // pure helpers for tests/smoke.mjs
-  fn: { liveFor, liveTitle, mediaEv, geoView, get live() { return liveData; }, readHeadline, outletTrust, outletKey, sameStory, topicsOf, factsAgreed, get outlets() { return OUTLETS; }, subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
+  get spots() { return liveSpots; }, get liveTags() { return liveTags; }, openLive,
+  fn: { liveFor, liveTitle, streamSpot, SHOW_RE, OVER_RE, mediaEv, geoView, get live() { return liveData; }, readHeadline, outletTrust, outletKey, sameStory, topicsOf, factsAgreed, get outlets() { return OUTLETS; }, subsolar, sunElevation, gcDist, wrapLon, utcDate, safeUrl, esc, casualties, quakeSev, alertCat, catOf, levelOf, countryAt, buildCountries, tcKey, U } };
 </script>
 </body>
 </html>
