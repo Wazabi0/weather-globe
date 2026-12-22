@@ -50,6 +50,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOCAL_PREV: prev/local
           NEWS_PREV: prev/news.json
+          HISTORY_PREV: prev/history.json
         run: |
           publish() {
             ( cd out
@@ -63,7 +64,7 @@ jobs:
             rm -rf out
             if node scripts/build-news.mjs out/news.json && publish; then
               # this round's output is the next round's previous data
-              rm -rf prev && mkdir -p prev && cp -r out/news.json out/local prev/ 2>/dev/null || true
+              rm -rf prev && mkdir -p prev && cp -r out/news.json out/history.json out/local prev/ 2>/dev/null || true
             else
               echo "Round failed; the published news is kept"
             fi
