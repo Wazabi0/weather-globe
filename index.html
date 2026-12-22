@@ -126,6 +126,10 @@ select{background:#141c2e;border:1px solid var(--line);border-radius:8px;padding
 .pp-grid div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .pp-grid small{display:block;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
 .pp-grid span{font-weight:600}
+.pp-loc{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);font-size:12.5px;line-height:1.45}
+.pp-loc small{color:var(--muted)}
+.pp-loc .mini{flex:none}
+.prec{font-weight:600}.prec.exact{color:#3ddc97}.prec.site{color:#5cc8ff}.prec.region{color:#ffd25c}.prec.country{color:#ff9f43}
 .pp-sec{margin-top:12px}
 .pp-sec h5{margin:0 0 6px;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
 .alert{border-left:3px solid var(--err);padding:6px 10px;background:rgba(255,92,122,.08);border-radius:6px;margin:6px 0;font-size:12px}
@@ -432,6 +436,12 @@ const R = { // shell radii (Earth = 1)
   sst: 1.0010, field: 1.0018, imerg: 1.0026, radar: 1.0032, alertFill: 1.0036, borders: 1.0009, graticule: 1.0012,
   isobars: 1.0045, alerts: 1.0048, clouds: 1.0085, tracks: 1.0095, wind: 1.0105, lightning: 1.012, points: 1.011, aurora: 1.018, travel: 1.0015,
 };
+// Close to the ground the layers above sink toward the surface (see applyLift), or a marker drawn 70 km up would sit
+// tens of kilometres off its spot on screen and the weather shells would hang above the camera. Shells ('s') keep
+// at least a fifth of their height so their coarse facets stay clear of the Earth's; markers ('m') go down to ~300 m.
+// lift.j fades out the spreading of markers that share a spot, so each one ends on its true position.
+const lift = { s: 1, m: 1, j: 1 };
+const liftR = (r, k = 'm') => 1 + (r - 1) * lift[k];
 
 const DEFAULTS = {
   units: /-(US|LR|MM)\b/i.test(navigator.languages?.[0] || navigator.language || '') ? 'imperial' : 'metric', // a saved choice still wins
@@ -440,7 +450,9 @@ const DEFAULTS = {
     storms: true, alerts: true, aurora: true, sst: false, quakes: false, fires: false, volcanoes: false,
     gdacs: true, conflict: true, news: false, outbreaks: true, travel: true, launches: true, headlines: true, media: true,
     terminator: true, nightLights: true, borders: true, places: true, graticule: false, atmosphere: true, stars: true, satbase: false,
+    hires: true, maplabels: true, roads: false,
   },
+  hiresSource: 'esri',
   field: 'none',
   opacity: { clouds: 0.95, radar: 0.85, imerg: 0.85, field: 0.55, sst: 0.75, travel: 0.7 },
   filters: {
@@ -551,6 +563,7 @@ const SOURCES = {
   eonet: ['Wildfires & volcanoes', 'NASA EONET'],
   borders: ['Borders', 'Natural Earth via world-atlas'],
   satbase: ['Satellite base map', 'NASA VIIRS true color, yesterday'],
+  hires: ['High-resolution imagery', 'Esri World Imagery (Maxar, Earthstar Geographics) or Sentinel-2 cloudless by EOX, loaded as map tiles when you zoom in; place names, borders and roads from Esri reference maps'],
   gdacs: ['Disaster alerts', 'GDACS, the UN and European Commission disaster alert system'],
   sigquakes: ['Significant earthquakes', 'USGS significant events, past week'],
   wiki: ['World events', 'Wikipedia current events portal, last 3 days'],
@@ -587,7 +600,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.005, 3000);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.07; controls.enablePan = false;
-controls.minDistance = 1.08; controls.maxDistance = 9; controls.zoomSpeed = 0.8; controls.autoRotateSpeed = 0.35;
+controls.minDistance = 1.0005; controls.maxDistance = 9; controls.zoomSpeed = 0.8; controls.autoRotateSpeed = 0.35;
 controls.autoRotate = S.autorotate;
 { // start over the viewer's approximate longitude
   const lon = clamp(-new Date().getTimezoneOffset() / 4, -180, 180);
@@ -680,6 +693,169 @@ earthMat.extensions = { derivatives: true };
 const earth = new THREE.Mesh(geoEarth, earthMat);
 scene.add(earth);
 
+/* ---------- High-resolution imagery: map tiles that load as you zoom in ----------
+   The base Earth is one 4K picture, about 10 km a pixel. Below about 7,000 km up, Web Mercator
+   tiles are draped over it: a quadtree picks, every few frames, the tiles that are on screen and
+   the zoom level that gives about one tile pixel per screen pixel, so a city can be seen street
+   by street. Each tile is its own small sphere patch (built around its centre so float32 stays
+   precise at street level) and uses the Earth's own lighting, city lights and twilight. Tiles are
+   drawn after the Earth without a depth test: back faces are culled, and on a sphere that hides
+   exactly the far side, so the coarse facets of the Earth mesh can never poke through. Missing
+   tiles show their nearest loaded parent, then the 4K picture. */
+const HI_SRC = {
+  esri: { name: 'Esri World Imagery', max: 18, url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}?blankTile=false`, credit: 'Esri, Maxar, Earthstar Geographics and the GIS User Community' },
+  s2: { name: 'Sentinel-2 cloudless 2023 by EOX', max: 15, url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/${z}/${y}/${x}.jpg`, credit: 'Sentinel-2 cloudless (s2maps.eu) by EOX IT Services GmbH, contains modified Copernicus Sentinel data 2023' },
+};
+const HI_REF = { labels: 'World_Boundaries_and_Places', roads: 'World_Transportation' }; // Esri reference overlays (transparent PNG)
+const hiRefUrl = (k, z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/${HI_REF[k]}/MapServer/tile/${z}/${y}/${x}`;
+const HI_TOP = 1.1, HI_FULL = 0.55; // heights (Earth radii) where tiles start to show and fully cover the 4K picture
+const mercLat = f => Math.atan(Math.sinh(Math.PI * (1 - 2 * f))) / DEG;
+const TILE_VS = VERT.replace('varying vec2 vUv;', 'attribute vec2 tuv; varying vec2 vUv2; varying vec2 vUv;').replace('vUv = uv;', 'vUv = uv; vUv2 = tuv;');
+const TILE_FS = earthMat.fragmentShader
+  .replace('uniform sampler2D dayMap,', 'uniform sampler2D tileMap, ovMap; uniform float fade, wAmt, ovAmt; varying vec2 vUv2;\nuniform sampler2D dayMap,')
+  .replace('vec3 day = texture2D(dayMap, vUv).rgb;\n  float water = texture2D(specMap, vUv).r;', 'vec3 day = texture2D(tileMap, vUv2).rgb;\n  float water = texture2D(specMap, vUv).r * wAmt;')
+  .replace('gl_FragColor = vec4(col, 1.);', 'vec4 ov = texture2D(ovMap, vUv2); col = mix(col, ov.rgb * mix(0.6, 1., dayAmt), ov.a * ovAmt);\n  gl_FragColor = vec4(col, fade);');
+function tileMat(tex) { // the Earth's uniform objects are shared, so its textures, sun and settings apply to every tile
+  const m = new THREE.ShaderMaterial({
+    uniforms: { ...earthMat.uniforms, tileMap: { value: tex }, ovMap: { value: blank }, fade: { value: 0 }, wAmt: { value: 1 }, ovAmt: { value: 1 } },
+    vertexShader: TILE_VS, fragmentShader: TILE_FS, transparent: true, depthTest: false, depthWrite: false,
+  });
+  m.extensions = { derivatives: true }; return m;
+}
+if (!/tileMap, vUv2/.test(TILE_FS) || !/ovAmt\);/.test(TILE_FS)) console.warn('high-res tile shader: Earth shader text changed, tiles may look wrong');
+const HI = {
+  tiles: new Map(), group: new THREE.Group(), active: 0, want: [], shown: new Set(), lastT: 0, lastCam: new THREE.Vector3(), dirty: true,
+  frustum: new THREE.Frustum(), m4: new THREE.Matrix4(), sph: new THREE.Sphere(), ok: 0, err: 0, z: 0, srcKey: null, ovKey: '',
+};
+scene.add(HI.group);
+const hiKey = (z, x, y) => z + '/' + x + '/' + y;
+function hiTile(z, x, y) {
+  const k = hiKey(z, x, y); let t = HI.tiles.get(k); if (t) return t;
+  const n = 2 ** z, lon0 = x / n * 360 - 180, lon1 = (x + 1) / n * 360 - 180, latN = mercLat(y / n), latS = mercLat((y + 1) / n), latC = mercLat((y + 0.5) / n), lonC = (lon0 + lon1) / 2;
+  const c = ll2v(latC, lonC, 1); let rad = 0;
+  for (const [a, o] of [[latN, lon0], [latN, lon1], [latS, lon0], [latS, lon1], [latN, lonC], [latS, lonC], [latC, lon0], [latC, lon1]]) rad = Math.max(rad, c.distanceTo(ll2v(a, o, 1)));
+  t = { k, z, x, y, lon0, lon1, latN, latS, c, rad, ang: 2 * Math.asin(Math.min(1, rad / 2)), w: (lon1 - lon0) * DEG * Math.cos(latC * DEG), state: 'new', used: 0 };
+  HI.tiles.set(k, t); return t;
+}
+function hiGeo(t) {
+  const N = t.z <= 4 ? 32 : t.z <= 7 ? 16 : 8, n = 2 ** t.z, pos = [], nor = [], uv = [], tuv = [], idx = [], v = new THREE.Vector3();
+  for (let j = 0; j <= N; j++) {
+    const lat = mercLat((t.y + j / N) / n);
+    for (let i = 0; i <= N; i++) {
+      const lon = t.lon0 + (t.lon1 - t.lon0) * i / N; ll2v(lat, lon, 1, v);
+      nor.push(v.x, v.y, v.z); pos.push(v.x - t.c.x, v.y - t.c.y, v.z - t.c.z); uv.push((lon + 180) / 360, (lat + 90) / 180); tuv.push(i / N, 1 - j / N);
+    }
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('tuv', new THREE.Float32BufferAttribute(tuv, 2)); g.setIndex(idx);
+  return g;
+}
+function hiTex(src) {
+  const t = new THREE.Texture(src); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
+}
+function hiImg(url) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = 'anonymous'; im.decoding = 'async';
+    const to = setTimeout(() => { im.src = ''; rej(new Error('timeout')); }, 20000);
+    im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); rej(new Error('tile failed')); };
+    im.src = url;
+  });
+}
+function hiOvWanted(z) { return z >= 3 && (S.layers.maplabels || S.layers.roads); }
+async function hiLoadOv(t) { // labels and roads share one canvas per tile
+  const key = HI.ovKey; t.ovState = key;
+  const parts = (S.layers.roads ? ['roads'] : []).concat(S.layers.maplabels ? ['labels'] : []);
+  const ims = await Promise.allSettled(parts.map(p => hiImg(hiRefUrl(p, t.z, t.x, t.y))));
+  if (t.ovState !== key || !t.mesh) return;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  for (const r of ims) if (r.status === 'fulfilled') x.drawImage(r.value, 0, 0, 256, 256);
+  const u = t.mesh.material.uniforms, old = u.ovMap.value; u.ovMap.value = hiTex(c); if (old !== blank) old.dispose();
+}
+function hiLoad(t) {
+  t.state = 'loading'; HI.active++;
+  const src = HI_SRC[S.hiresSource] || HI_SRC.esri, srcKey = HI.srcKey;
+  hiImg(src.url(t.z, t.x, t.y)).then(im => {
+    if (srcKey !== HI.srcKey) { t.state = 'new'; return; }
+    const mat = tileMat(hiTex(im)); mat.uniforms.wAmt.value = t.z < 8 ? 1 - t.z / 8 : 0; // the 4K water mask is too coarse for a coastline seen close up
+    t.mesh = new THREE.Mesh(hiGeo(t), mat); t.mesh.position.copy(t.c); t.mesh.renderOrder = 0.5 + t.z / 100; t.mesh.frustumCulled = false; t.mesh.visible = false;
+    HI.group.add(t.mesh); t.state = 'ok'; t.born = performance.now(); HI.ok++; HI.dirty = true;
+    if (hiOvWanted(t.z)) hiLoadOv(t);
+  }).catch(() => { t.state = 'err'; t.errT = performance.now(); HI.err++; })
+    .finally(() => { HI.active--; HI.z = Math.max(HI.z, t.z); hiPump(); hiStatus(); });
+}
+function hiPump() {
+  while (HI.active < 8 && HI.want.length) { const t = HI.want.shift(); if (t.state === 'new' || (t.state === 'err' && performance.now() - t.errT > 120e3)) hiLoad(t); }
+}
+let hiStatusT = 0;
+function hiStatus() {
+  const now = performance.now(); if (now - hiStatusT < 1500) return; hiStatusT = now;
+  const src = HI_SRC[S.hiresSource] || HI_SRC.esri;
+  if (HI.ok) setStatus('hires', 'ok', `${src.name}: ${pl(HI.ok, 'tile')} loaded, down to zoom level ${HI.z}${HI.err ? `, ${HI.err} failed` : ''}`);
+  else if (HI.err) setStatus('hires', 'error', `${src.name}: tiles failed to load (${HI.err})`);
+}
+function hiFree(t) {
+  if (!t.mesh) return;
+  const u = t.mesh.material.uniforms; u.tileMap.value.dispose(); if (u.ovMap.value !== blank) u.ovMap.value.dispose();
+  t.mesh.geometry.dispose(); t.mesh.material.dispose(); HI.group.remove(t.mesh); t.mesh = null;
+}
+function hiReset() { for (const t of HI.tiles.values()) hiFree(t); HI.tiles.clear(); HI.shown.clear(); HI.want = []; HI.ok = HI.err = HI.z = 0; HI.dirty = true; }
+function hiresTick(now) {
+  const alt = camera.position.length() - 1, on = S.layers.hires && alt < HI_TOP;
+  HI.group.visible = on; if (!on) return;
+  const srcKey = S.hiresSource in HI_SRC ? S.hiresSource : 'esri';
+  if (HI.srcKey !== srcKey) { if (HI.srcKey) hiReset(); HI.srcKey = srcKey; }
+  const ovKey = (S.layers.maplabels ? 'l' : '') + (S.layers.roads ? 'r' : '');
+  if (ovKey !== HI.ovKey) { // overlays switched: redo them on the tiles in memory
+    HI.ovKey = ovKey;
+    for (const t of HI.tiles.values()) if (t.mesh) { const u = t.mesh.material.uniforms; if (u.ovMap.value !== blank) { u.ovMap.value.dispose(); u.ovMap.value = blank; } t.ovState = null; if (ovKey && hiOvWanted(t.z)) hiLoadOv(t); }
+  }
+  const altFade = smooth(HI_TOP, HI_FULL, alt);
+  if (HI.dirty || now - HI.lastT > 120 && camera.position.distanceToSquared(HI.lastCam) > 1e-12) hiSelect(now);
+  for (const t of HI.shown) { const u = t.mesh.material.uniforms; u.fade.value = altFade * clamp((now - t.born) / 350, 0, 1); }
+  if (HI.shown.size && [...HI.shown].some(t => now - t.born < 400)) HI.dirty = true; // keep fading in
+}
+function hiSelect(now) {
+  HI.lastT = now; HI.lastCam.copy(camera.position); HI.dirty = false;
+  const src = HI_SRC[HI.srcKey], d = camera.position.length(), alt = d - 1, camDir = camera.position.clone().normalize();
+  const horizon = Math.acos(clamp(1 / d, -1, 1)), focal = renderer.domElement.height / 2 / Math.tan(camera.fov * DEG / 2);
+  camera.updateMatrixWorld(); HI.frustum.setFromProjectionMatrix(HI.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const visible = t => { if (Math.acos(clamp(camDir.dot(t.c), -1, 1)) - t.ang > horizon + 0.01) return false; HI.sph.center.copy(t.c); HI.sph.radius = t.rad; return HI.frustum.intersectsSphere(HI.sph); };
+  const leaves = [], BUDGET = 200; let level = [];
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) level.push(hiTile(2, x, y));
+  while (level.length) {
+    const next = [];
+    for (let i = 0; i < level.length; i++) {
+      const t = level[i]; if (!visible(t)) continue;
+      const dist = Math.max(alt * 0.9, camera.position.distanceTo(t.c) - t.rad), px = t.w / dist * focal;
+      if (px > 256 * 1.25 && t.z < src.max && leaves.length + next.length + (level.length - i) * 1 + 4 <= BUDGET) {
+        for (let k = 0; k < 4; k++) next.push(hiTile(t.z + 1, t.x * 2 + (k & 1), t.y * 2 + (k >> 1)));
+      } else leaves.push(t);
+    }
+    level = next;
+  }
+  const show = new Set(), want = [];
+  for (const t of leaves) {
+    t.used = now;
+    if (t.state === 'ok') { show.add(t); continue; }
+    if (t.state === 'new' || t.state === 'err') want.push(t);
+    for (let z = t.z - 1, x = t.x >> 1, y = t.y >> 1; z >= 2; z--, x >>= 1, y >>= 1) { const p = HI.tiles.get(hiKey(z, x, y)); if (p?.state === 'ok') { p.used = now; show.add(p); break; } }
+  }
+  for (const t of HI.shown) if (!show.has(t) && t.mesh) t.mesh.visible = false;
+  for (const t of show) t.mesh.visible = true;
+  HI.shown = show;
+  want.sort((a, b) => b.c.dot(camDir) - a.c.dot(camDir) || a.z - b.z); // middle of the view first
+  HI.want = want; hiPump();
+  if (HI.tiles.size > 700) { // forget the least recently used tiles
+    const old = [...HI.tiles.values()].filter(t => t.used < now && t.state !== 'loading').sort((a, b) => a.used - b.used);
+    for (const t of old.slice(0, HI.tiles.size - 600)) { hiFree(t); HI.tiles.delete(t.k); }
+  }
+  let gpu = 0; for (const t of HI.tiles.values()) if (t.mesh) gpu++;
+  if (gpu > 260) { const old = [...HI.tiles.values()].filter(t => t.mesh && !show.has(t)).sort((a, b) => a.used - b.used); for (const t of old.slice(0, gpu - 220)) { hiFree(t); t.state = 'new'; } }
+}
+
 /* ---------- Generic textured overlay shell ---------- */
 function makeShell(radius, order, { nightDim = 0.35, blending = THREE.NormalBlending } = {}) {
   const mat = new THREE.ShaderMaterial({
@@ -696,7 +872,7 @@ void main(){
 }`,
     transparent: true, depthWrite: false, blending, toneMapped: false,
   });
-  const m = new THREE.Mesh(geoShell, mat); m.scale.setScalar(radius); m.renderOrder = order; m.visible = false; scene.add(m);
+  const m = new THREE.Mesh(geoShell, mat); m.scale.setScalar(radius); m.userData.lift = { r: radius, k: 's', unit: true }; m.renderOrder = order; m.visible = false; scene.add(m);
   m.setTexture = tex => { const old = mat.uniforms.map.value; mat.uniforms.map.value = tex; if (old && old !== blank && old !== tex && !old.keep) old.dispose(); };
   return m;
 }
@@ -737,7 +913,7 @@ void main(){
 }`,
   transparent: true, depthWrite: false,
 });
-const clouds = new THREE.Mesh(geoShell, cloudMat); clouds.scale.setScalar(R.clouds); clouds.renderOrder = 7; scene.add(clouds);
+const clouds = new THREE.Mesh(geoShell, cloudMat); clouds.scale.setScalar(R.clouds); clouds.userData.lift = { r: R.clouds, k: 's', unit: true }; clouds.renderOrder = 7; scene.add(clouds);
 function setCloudTexture(tex) {
   const old = cloudMat.uniforms.map.value; cloudMat.uniforms.map.value = tex; earthMat.uniforms.cloudMap.value = tex;
   if (old && old !== blank && old !== tex) old.dispose();
@@ -761,7 +937,7 @@ void main(){
 }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
 });
-const aurora = new THREE.Mesh(geoShell, auroraMat); aurora.scale.setScalar(R.aurora); aurora.renderOrder = 11; aurora.visible = false; scene.add(aurora);
+const aurora = new THREE.Mesh(geoShell, auroraMat); aurora.scale.setScalar(R.aurora); aurora.userData.lift = { r: R.aurora, k: 's', unit: true }; aurora.renderOrder = 11; aurora.visible = false; scene.add(aurora);
 
 /* ---------- Atmosphere ---------- */
 const atmoMat = new THREE.ShaderMaterial({
@@ -829,7 +1005,7 @@ function sunElevation(lat, lon, date = simDate()) { const s = subsolar(date); re
 const labels = new Set();
 function addLabel(el, lat, lon, group, r = 1.01) {
   el.classList.add('lbl'); $('#labels').append(el);
-  const o = { el, pos: ll2v(lat, lon, r), group, lat, lon }; labels.add(o); return o;
+  const o = { el, pos: ll2v(lat, lon, r), r, group, lat, lon }; labels.add(o); return o;
 }
 function removeLabels(group) { for (const o of [...labels]) if (o.group === group) { o.el.remove(); labels.delete(o); } }
 const _v = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -839,11 +1015,12 @@ function updateLabels() {
   for (const o of labels) {
     const on = groupVisible(o.group);
     const f = _v.copy(o.pos).normalize().dot(_c);
-    if (!on || f < horizon + 0.015) { if (o.el.style.display !== 'none') o.el.style.display = 'none'; continue; }
-    _v.copy(o.pos).project(camera);
+    const th = (f - horizon) / Math.max(1e-9, 1 - horizon); // 0 at the horizon, 1 straight below: works at any height
+    if (!on || th < 0.0225) { if (o.el.style.display !== 'none') o.el.style.display = 'none'; continue; }
+    _v.copy(o.pos).multiplyScalar(liftR(o.r) / o.r).project(camera);
     if (o.el.style.display === 'none') o.el.style.display = '';
     o.el.style.transform = `translate(${((_v.x + 1) / 2 * w).toFixed(1)}px,${((1 - _v.y) / 2 * h).toFixed(1)}px) translate(-50%,-50%)`;
-    o.el.style.opacity = clamp((f - horizon) * 12, 0, 1);
+    o.el.style.opacity = clamp(th * 8, 0, 1);
   }
 }
 function groupVisible(g) {
@@ -861,7 +1038,9 @@ function lineMesh(positions, colors, { opacity = 1, order = 6, additive = false,
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   if (colors) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, colors.length / (positions.length / 3)));
   const m = new THREE.LineBasicMaterial({ color, vertexColors: !!colors, transparent: true, opacity, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false });
-  const l = new THREE.LineSegments(g, m); l.renderOrder = order; scene.add(l); return l;
+  const l = new THREE.LineSegments(g, m); l.renderOrder = order; scene.add(l);
+  const r = Math.hypot(positions[0], positions[1], positions[2]); if (r > 1.0001) l.userData.lift = { r, k: 's' }; // lines are drawn at one height
+  return l;
 }
 function pushArc(out, a1, o1, a2, o2, r, maxStep = 1.5) { // great-circle-ish subdivided segment
   let dl = o2 - o1; if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
@@ -1184,7 +1363,7 @@ function resetWind() {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
   const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.NormalBlending });
-  const mesh = new THREE.LineSegments(g, mat); mesh.renderOrder = 9; mesh.frustumCulled = false; scene.add(mesh);
+  const mesh = new THREE.LineSegments(g, mat); mesh.renderOrder = 9; mesh.frustumCulled = false; mesh.userData.lift = { r: R.wind, k: 's' }; scene.add(mesh);
   wind = { N, T, mesh, pos, col, lat: new Float32Array(N), lon: new Float32Array(N), age: new Float32Array(N), life: new Float32Array(N), spd: new Float32Array(N), hist: new Float32Array(N * T * 3), head: 0 };
   for (let i = 0; i < N; i++) spawn(i, true);
   mesh.visible = S.layers.wind;
@@ -1276,7 +1455,7 @@ void main(){
 }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
 });
-const lightning = new THREE.Points(lGeo, lMat); lightning.renderOrder = 10; lightning.frustumCulled = false; scene.add(lightning);
+const lightning = new THREE.Points(lGeo, lMat); lightning.userData.lift = { r: R.lightning, k: 'm' }; lightning.renderOrder = 10; lightning.frustumCulled = false; scene.add(lightning);
 let lDirtyLo = Infinity, lDirtyHi = -1;
 function addStrike(lat, lon, tms) {
   const i = L.head; L.head = (L.head + 1) % LMAX; L.count++;
@@ -1609,10 +1788,10 @@ const alertsAt = (lat, lon) => alerts.filter(a => S.filters.alertTypes[a.cat] &&
 function makePoints(order) {
   const g = new THREE.BufferGeometry();
   const m = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, px: { value: renderer.getPixelRatio() } },
+    uniforms: { time: { value: 0 }, px: { value: renderer.getPixelRatio() }, jit: { value: 1 } },
     vertexShader: /* glsl */`
-attribute vec3 color; attribute float size; attribute float pulse; attribute float shape; uniform float time, px; varying vec3 vC; varying float vP; varying float vS;
-void main(){ vC = color; vP = pulse; vS = shape; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv;
+attribute vec3 color; attribute float size; attribute float pulse; attribute float shape; attribute vec3 jo; uniform float time, px, jit; varying vec3 vC; varying float vP; varying float vS;
+void main(){ vC = color; vP = pulse; vS = shape; vec3 p = normalize(position + jo * jit) * length(position); vec4 mv = modelViewMatrix * vec4(p,1.); gl_Position = projectionMatrix * mv;
   float zoom = clamp(3.0 / -mv.z, 0.8, 2.6); gl_PointSize = px * size * zoom * (1. + pulse * 0.9 * fract(time * 0.6)); }`,
     fragmentShader: /* glsl */`
 varying vec3 vC; varying float vP; varying float vS; uniform float time;
@@ -1630,16 +1809,25 @@ void main(){ vec2 p = (gl_PointCoord - .5) * 2.; float d = length(p); // shapes:
   #include <colorspace_fragment> }`,
     transparent: true, depthWrite: false, toneMapped: false,
   });
-  const p = new THREE.Points(g, m); p.renderOrder = order; p.frustumCulled = false; p.visible = false; scene.add(p);
+  const p = new THREE.Points(g, m); p.renderOrder = order; p.frustumCulled = false; p.visible = false; p.userData.lift = { r: R.points, k: 'm' }; scene.add(p);
   p.setData = items => {
-    const pos = [], col = [], size = [], pulse = [], shape = [];
-    for (const it of items) { const v = ll2v(it.lat, it.lon, R.points); pos.push(v.x, v.y, v.z); const c = hex(it.color); col.push(c[0] / 255, c[1] / 255, c[2] / 255); size.push(it.size); pulse.push(it.pulse ? 1 : 0); shape.push(it.shape || 0); }
+    const pos = [], col = [], size = [], pulse = [], shape = [], jo = [], j = new THREE.Vector3();
+    for (const it of items) {
+      const v = ll2v(it.lat, it.lon, R.points); pos.push(v.x, v.y, v.z);
+      if (it.jlat != null) { ll2v(it.jlat, it.jlon, R.points, j).sub(v); jo.push(j.x, j.y, j.z); } else jo.push(0, 0, 0); const c = hex(it.color); col.push(c[0] / 255, c[1] / 255, c[2] / 255); size.push(it.size); pulse.push(it.pulse ? 1 : 0); shape.push(it.shape || 0); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('jo', new THREE.Float32BufferAttribute(jo, 3));
     g.setAttribute('size', new THREE.Float32BufferAttribute(size, 1)); g.setAttribute('pulse', new THREE.Float32BufferAttribute(pulse, 1)); g.setAttribute('shape', new THREE.Float32BufferAttribute(shape, 1));
     p.items = items;
   };
   p.items = []; return p;
 }
+function ptPos(it, out = new THREE.Vector3()) { // where a point marker is drawn now (see lift)
+  ll2v(it.lat, it.lon, 1, out);
+  if (it.jlat != null && lift.j > 0) out.lerp(ll2v(it.jlat, it.jlon, 1, _pj), lift.j).normalize();
+  return out.multiplyScalar(liftR(R.points));
+}
+const _pj = new THREE.Vector3();
 const pts = { quakes: makePoints(10), fires: makePoints(10), volcanoes: makePoints(10) };
 let quakeData = [];
 async function loadQuakes() {
@@ -1698,9 +1886,10 @@ function countdown(d) {
 }
 function jitter(items) { // spread markers that share a spot (e.g. several reports placed at one capital)
   const seen = new Map();
-  for (const it of items) {
+  for (const it of items) { // lat and lon stay true; jlat and jlon are where the marker goes when zoomed out (see lift.j)
+    delete it.jlat; delete it.jlon;
     const k = it.lat.toFixed(2) + ',' + it.lon.toFixed(2), n = seen.get(k) || 0; seen.set(k, n + 1);
-    if (n) { const a = n * 2.39996, r = 0.45 * Math.sqrt(n); it.lat = clamp(it.lat + r * Math.sin(a), -89, 89); it.lon = wrapLon(it.lon + r * Math.cos(a) / Math.max(0.25, Math.cos(it.lat * DEG))); }
+    if (n) { const a = n * 2.39996, r = 0.45 * Math.sqrt(n); it.jlat = clamp(it.lat + r * Math.sin(a), -89, 89); it.jlon = wrapLon(it.lon + r * Math.cos(a) / Math.max(0.25, Math.cos(it.jlat * DEG))); }
   }
 }
 
@@ -1786,7 +1975,7 @@ function gdItem(f) {
   if (!Array.isArray(c) || !isFinite(c[0]) || !isFinite(c[1])) return null;
   const start = utcDate(p.fromdate), end = utcDate(p.todate) || start;
   return {
-    kind: 'gdacs', id: p.eventtype + p.eventid, type: p.eventtype, level: GD_COL[p.alertlevel] ? p.alertlevel : 'Green',
+    kind: 'gdacs', id: p.eventtype + p.eventid, eid: p.eventid, episode: p.episodeid, type: p.eventtype, level: GD_COL[p.alertlevel] ? p.alertlevel : 'Green',
     title: p.name || p.eventname || GD_TYPE[p.eventtype] || 'Disaster', eventname: p.eventname || '', country: String(p.country || '').replace(/[,\s]+$/, ''),
     current: String(p.iscurrent) === 'true', start, end, t: utcDate(p.datemodified) || end || start || new Date(),
     sevText: String(p.severitydata?.severitytext || '').trim(), link: safeUrl(p.url?.report), lat: +c[1], lon: wrapLon(+c[0]),
@@ -1928,9 +2117,26 @@ async function loadWiki() {
   }
   jitter(evs.filter(e => e.lat != null));
   wikiEvents = evs;
-  drawWiki();
+  if (!refineWikiPlaces()) drawWiki();
   const placed = evs.filter(e => e.lat != null).length, nc = evs.filter(e => e.cat === 'conflict').length;
   setStatus('wiki', 'ok', `${pl(evs.length, 'event')} in 3 days (${nc} conflict), ${placed} placed on the map${coords.size ? '' : '; place lookup failed'}`);
+}
+// A report placed only at a country or province (its links had nothing finer) is moved to the city it names, once the
+// GeoNames places are loaded (they load when you first zoom in). "Shelling in Kharkiv" goes to Kharkiv, not mid-Ukraine.
+function refineWikiPlaces() {
+  if (!PLACES || !GAZ || !wikiEvents.length) return false;
+  if (!PLACE_IDX) PLACE_IDX = placeIndex();
+  let n = 0;
+  for (const e of wikiEvents) {
+    if (e.refineDone) continue; e.refineDone = true;
+    if (e.lat != null && coRank(e.ptype) < 2) continue; // already a city, site or event article
+    const ct = e.lat != null && COUNTRIES ? countryAt(COUNTRIES, e.lat, e.lon)?.name : null;
+    const cand = placesInText(e.text, new Set(ct ? [ct] : [])).filter(p => p.kind === 'city' && (ct ? p.country === ct : p.cap || p.pop >= 2e5));
+    if (!cand.length) continue;
+    const c = cand[0]; Object.assign(e, { lat: c.lat, lon: c.lon, place: c.label, ptype: 'city', refined: c.label + (c.country ? ', ' + c.country : '') }); n++;
+  }
+  if (n) { jitter(wikiEvents.filter(e => e.lat != null)); drawWiki(); }
+  return n > 0;
 }
 function drawWiki() {
   const F = S.filters, inDays = e => e.lat != null && e.day < F.eventDays;
@@ -2296,7 +2502,7 @@ function showThreatFeature(it) {
       openPopup(`${head(`<span class="pp-tag" style="--c:${C[1]}">${esc(C[2])}</span>${esc(dayLabel(it))}`, 'Wikipedia current events')}
       <p class="pp-text">${esc(it.text)}</p>${topic ? `<div class="note"><b>Topic:</b> ${esc(clip(topic, 200))}</div>` : ''}
       ${it.killed || it.injured ? `<div class="pp-grid" style="margin-top:10px">${it.killed ? `<div><small>Deaths mentioned</small><span>${it.killed.toLocaleString()}</span></div>` : ''}${it.injured ? `<div><small>Injuries mentioned</small><span>${it.injured.toLocaleString()}</span></div>` : ''}</div>` : ''}
-      ${it.place ? `<div class="note" style="margin-top:8px"><b>On the map at:</b> ${esc(it.place)}${it.ptype ? ` (${esc(it.ptype)})` : ''}, an approximate position taken from the article's links.</div>` : '<div class="note" style="margin-top:8px">No map position found for this report.</div>'}
+      ${it.refined ? `<div class="note" style="margin-top:8px"><b>On the map at:</b> ${esc(it.refined)}, the city the report names.</div>` : it.place ? `<div class="note" style="margin-top:8px"><b>On the map at:</b> ${esc(it.place)}${it.ptype ? ` (${esc(it.ptype)})` : ''}, a position taken from the article's links.</div>` : '<div class="note" style="margin-top:8px">No map position found for this report.</div>'}
       <p class="note" style="margin-top:8px">${it.src?.href ? link(it.src.href, it.src.name || 'Source') + ' · ' : ''}${link('https://en.wikipedia.org/wiki/' + encodeURI(wikiPage(it.date)), 'Wikipedia day page')}</p>${wx}`);
       return true;
     }
@@ -2882,7 +3088,7 @@ function getPlaces() {
     if (!Array.isArray(P?.cities) || !Array.isArray(P.regions) || typeof P.grid !== 'string') throw new Error('unexpected places.json format');
     PLACES = buildPlaces(P); PLACE_IDX = null;
     if (newsData) tagPlaces(newsData.items);
-    cityLabelsDirty = true; updateNews(true);
+    cityLabelsDirty = true; updateNews(true); refineWikiPlaces();
     setStatus('places', 'ok', `${pl(P.cities.length, 'city', 'cities')} and ${pl(P.regions.length, 'state or province', 'states and provinces')}`);
     return PLACES;
   })().catch(e => { placesP = null; placesFailT = Date.now(); setStatus('places', 'error', e.message); throw e; }));
@@ -3027,14 +3233,15 @@ function layoutCityLabels() {
   cityLabelsDirty = false; cityShown = [];
   const a = camera.position.length() - 1, W = innerWidth, H = innerHeight;
   if (a <= 0.5) wantPlaces();
-  _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length() + 0.02;
+  _c.copy(camera.position).normalize(); const h0 = 1 / camera.position.length(), horizon = h0 + 0.03 * (1 - h0);
   const want = []; // [place, priority, kind]
   if (S.layers.places && a < 2.7) {
     const sp = newsScopeNow.place, focusKey = sp?.key, focusRegion = sp?.kind === 'city' ? sp.region?.key : null;
-    for (const c of PLACES ? PLACES.caps : CAPITAL_PLACES) want.push([c, c.key === focusKey ? 1e12 : 1e10 + c.pop, a <= 1.6 ? 'cap' : 'capdot']);
+    const mapNames = S.layers.hires && S.layers.maplabels && a < 0.03; // the map tiles name every town by then: keep only the clickable focus and the capital stars
+    for (const c of PLACES ? PLACES.caps : CAPITAL_PLACES) want.push([c, c.key === focusKey ? 1e12 : 1e10 + c.pop, a <= 1.6 && (!mapNames || c.key === focusKey) ? 'cap' : 'capdot']);
     if (PLACES) {
       const mp = minCityPop(a);
-      for (const c of PLACES.cities) if (!c.cap && !c.part && (c.pop >= mp || c.key === focusKey)) want.push([c, c.key === focusKey ? 1e12 : c.pop >= 1e6 ? 1e9 + c.pop : c.pop, 'city']);
+      for (const c of PLACES.cities) if (!c.cap && !c.part && ((c.pop >= mp && !mapNames) || c.key === focusKey)) want.push([c, c.key === focusKey ? 1e12 : c.pop >= 1e6 ? 1e9 + c.pop : c.pop, 'city']);
       if (a > 0.08 && a <= 0.42) { const minR = 4140 * a * 0.05; for (const r of PLACES.regions) if (r.radius >= minR || r.key === focusKey || r.key === focusRegion) want.push([r, r.key === focusKey || r.key === focusRegion ? 1e11 : 1e8 + r.radius, 'reg']); }
     }
   }
@@ -3049,7 +3256,7 @@ function layoutCityLabels() {
   for (const [p, , kind0] of want) {
     if (cityShown.length >= 140) break;
     if (p.u.dot(_c) < horizon) continue;
-    _lv.copy(p.u).multiplyScalar(R.points).project(camera);
+    _lv.copy(p.u).multiplyScalar(liftR(R.points)).project(camera);
     const x = (_lv.x + 1) / 2 * W, y = (1 - _lv.y) / 2 * H; if (x < -20 || x > W + 20 || y < -10 || y > H + 10) continue;
     let kind = kind0, w;
     if (kind === 'reg') { w = p._w ?? (p._w = textW(p.label, true)); if (!free(x - w / 2 - 4, y - 8, x + w / 2 + 4, y + 8)) continue; take(x - w / 2 - 4, y - 8, x + w / 2 + 4, y + 8); }
@@ -3081,10 +3288,10 @@ function updateCityLabels(now) {
   if (cityLabelsDirty || (moved && now - cityLabelT > 220)) { cityLabelT = now; cityCam.copy(camera.position); layoutCityLabels(); }
   const W = innerWidth, H = innerHeight; _c.copy(camera.position).normalize(); const horizon = 1 / camera.position.length();
   for (const s of cityShown) {
-    const f = s.p.u.dot(_c); _lv.copy(s.p.u).multiplyScalar(R.points).project(camera);
+    const f = s.p.u.dot(_c); _lv.copy(s.p.u).multiplyScalar(liftR(R.points)).project(camera);
     s.x = (_lv.x + 1) / 2 * W; s.y = (1 - _lv.y) / 2 * H;
     s.o.el.style.transform = `translate(${(s.x - (s.kind === 'reg' ? s.w / 2 : 4.5)).toFixed(1)}px,${(s.y - 7).toFixed(1)}px)`;
-    s.o.el.style.opacity = clamp((f - horizon) * 14, 0, 1);
+    s.o.el.style.opacity = clamp((f - horizon) / Math.max(1e-9, 1 - horizon) * 9, 0, 1);
   }
 }
 function cityLabelAt(x, y) { // the name under a click, if any
@@ -3147,7 +3354,7 @@ function pickPoint(cx, cy, pad = 0) {
   for (const k of Object.keys(pts)) {
     if (!S.layers[k]) continue;
     for (const it of pts[k].items) {
-      const v = ll2v(it.lat, it.lon, R.points); if (v.clone().normalize().dot(_c) < horizon) continue;
+      const v = ptPos(it); if (v.clone().normalize().dot(_c) < horizon) continue;
       const depth = camera.position.distanceTo(v), rad = Math.max(14, (it.size || 8) * clamp(3 / depth, 0.8, 2.6) / 2 + 3) + pad;
       v.project(camera); const dx = (v.x + 1) / 2 * innerWidth - cx, dy = (1 - v.y) / 2 * innerHeight - cy, sc = (dx * dx + dy * dy) / (rad * rad);
       if (sc < bs) { bs = sc; best = it; }
@@ -3163,7 +3370,8 @@ canvas.addEventListener('pointermove', e => {
     hoverRAF = 0; const p = pickGlobe(...lastHover);
     const overName = !!cityLabelAt(...lastHover); if (overName !== canvas.classList.contains('onname')) canvas.classList.toggle('onname', overName);
     if (!p) { readout.style.opacity = 0; return; }
-    let s = `<b>${Math.abs(p.lat).toFixed(2)}°${p.lat >= 0 ? 'N' : 'S'} ${Math.abs(p.lon).toFixed(2)}°${p.lon >= 0 ? 'E' : 'W'}</b>`;
+    const alt = camera.position.length() - 1, across = 2 * alt * Math.tan(camera.fov * DEG / 2) * camera.aspect * 6371; // km of ground across the screen
+    let s = `<b>${fmtLL(p.lat, p.lon, alt < 0.003 ? 5 : alt < 0.03 ? 4 : 2)}</b>${alt < 0.3 ? ` · view ${across < 10 ? U.km(+across.toFixed(1)) : U.km(Math.round(across))} across` : ''}`;
     if (grid) {
       const t = sampleCubic(grid.v.temperature_2m, p.lat, p.lon), u = sampleGrid(grid.u, p.lat, p.lon), v = sampleGrid(grid.v_, p.lat, p.lon);
       const sp = Math.hypot(u, v), dir = (Math.atan2(-u, -v) / DEG + 360) % 360;
@@ -3246,12 +3454,66 @@ canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!touches
 const popup = $('#popup');
 function openPopup(html) { popup.innerHTML = html; popup.hidden = false; if (phone()) { toggleNews(false); sheetAway(); if (!pip.hidden) minPip(true); } } // phones have room for one bottom sheet
 popup.addEventListener('click', e => {
-  if (e.target.closest('[data-close]')) { popup.hidden = true; removeLabels('pin'); }
+  if (e.target.closest('[data-close]')) { popup.hidden = true; removeLabels('pin'); clearFootprint(); }
+  const dv = e.target.closest('[data-dive]'); if (dv) { const [a, b, h] = dv.dataset.dive.split(',').map(Number); flyTo(a, b, 1 + Math.min(h, camera.position.length() - 1), 1600); }
   if (e.target.closest('[data-media]')) openMedia(popup._ev);
   const wx = e.target.closest('[data-wx]'); if (wx) { const [a, b] = wx.dataset.wx.split(',').map(Number); openWeather(a, b); }
   const nb = e.target.closest('[data-near]'); if (nb) { const it = lastNear[+nb.dataset.near]; if (it) { if (it.lat != null) flyTo(it.lat, it.lon, Math.min(camera.position.length(), 2.2)); openEvent(it); } }
 });
+// Every event card says how exact its map position is and can take you down to it.
+const PREC = { exact: ['Exact position', 0.0025], site: ['City or site', 0.008], region: ['Approximate: region', 0.05], country: ['Approximate: country', 0.15] };
+function precOf(it) {
+  switch (it.kind) {
+    case 'quake': return ['exact', 'epicentre located by USGS'];
+    case 'gdacs': return it.type === 'EQ' ? ['exact', 'epicentre reported by GDACS'] : it.type === 'VO' ? ['exact', 'the volcano'] : ['region', `middle of the affected area${it.type === 'TC' ? ' (latest storm position)' : ''}, from GDACS`];
+    case 'storm': return ['exact', 'latest storm centre fix'];
+    case 'fire': case 'volcano': return ['exact', 'reported by NASA EONET'];
+    case 'launch': return ['exact', 'the launch pad'];
+    case 'who': return ['country', 'middle of the country; cases may be anywhere in it'];
+    case 'wiki': { if (it.refined) return ['site', `${it.refined}, named in the report`]; const r = coRank(it.ptype); return r < 2 ? ['site', `${it.place}, linked from the report`] : r < 3.5 ? ['region', `${it.place}, linked from the report`] : ['country', `${it.place}, linked from the report`]; }
+    default: return ['exact', ''];
+  }
+}
+const fmtLL = (lat, lon, dp = 4) => `${Math.abs(lat).toFixed(dp)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(dp)}°${lon >= 0 ? 'E' : 'W'}`;
+function nearestPlace(lat, lon) { // "12 km NE of Antakya"
+  if (!PLACES) return '';
+  let best = null, bs = Infinity;
+  for (const c of PLACES.cities) { if (c.part) continue; const d = gcDist(lat, lon, c.lat, c.lon); const sc = d / (1 + 0.25 * Math.log10(Math.max(c.pop, 1e4) / 1e4)); if (sc < bs) { bs = sc; best = c; } }
+  if (!best) return ''; const d = gcDist(lat, lon, best.lat, best.lon);
+  if (d < 3) return `in ${best.label}`; if (d > 400) return '';
+  const b = (Math.atan2(Math.sin((best.lon - lon) * DEG) * Math.cos(best.lat * DEG), Math.cos(lat * DEG) * Math.sin(best.lat * DEG) - Math.sin(lat * DEG) * Math.cos(best.lat * DEG) * Math.cos((best.lon - lon) * DEG)) / DEG + 540) % 360;
+  return `${U.km(Math.round(d))} ${compass(b)} of ${best.label}${best.country ? ', ' + best.country : ''}`;
+}
+function locBar(it) {
+  const [k, how] = precOf(it), P = PREC[k], near = nearestPlace(it.lat, it.lon);
+  return `<div class="pp-loc"><div><b>📍 ${fmtLL(it.lat, it.lon, k === 'exact' ? 4 : 2)}</b>${near ? ` · ${esc(near)}` : ''}<br><small><span class="prec ${k}">${P[0]}</span>${how ? ' · ' + esc(how) : ''}</small></div>
+    <button class="mini" data-dive="${it.lat},${it.lon},${P[1]}" title="Fly down to this spot on the high-resolution map">Zoom to spot</button></div>`;
+}
 function showFeature(it) {
+  showFeature0(it);
+  if (it.lat == null || popup.hidden) return;
+  const h = popup.querySelector('.pp-h'); if (h) h.insertAdjacentHTML('afterend', locBar(it));
+  showFootprint(it);
+  if (!PLACES && !placesFailT) getPlaces().then(() => { const el = popup.querySelector('.pp-loc'); if (el && popup._loc === it) el.outerHTML = locBar(it); }).catch(() => {});
+  popup._loc = it;
+}
+// GDACS publishes the outline of what each event affects: a flood's extent, a cyclone's track and wind buffers, a quake's shaking area
+let footprint = null, fpReq = 0;
+function clearFootprint() { fpReq++; if (footprint) { disposeObj(footprint); footprint = null; } }
+async function showFootprint(it) {
+  clearFootprint(); if (it.kind !== 'gdacs' || !it.episode) return; const id = fpReq;
+  let js; try { js = await fetchJSON(`https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=${encodeURIComponent(it.type)}&eventid=${encodeURIComponent(it.eid)}&episodeid=${encodeURIComponent(it.episode)}`, {}, 20000); } catch { return; }
+  if (id !== fpReq) return;
+  const pos = [], col = [], c = hex(GD_COL[it.level] || '#ffffff');
+  const ring = r => { for (let k = 1; k < r.length; k++) { const n0 = pos.length; pushArc(pos, r[k - 1][1], r[k - 1][0], r[k][1], r[k][0], R.alerts, 0.25); for (let q = n0; q < pos.length; q += 3) col.push(c[0] / 255, c[1] / 255, c[2] / 255); } };
+  for (const f of js?.features || []) {
+    const g = f.geometry; if (!g) continue;
+    if (g.type === 'Polygon') g.coordinates.forEach(ring); else if (g.type === 'MultiPolygon') g.coordinates.forEach(p => p.forEach(ring)); else if (g.type === 'LineString') ring(g.coordinates); else if (g.type === 'MultiLineString') g.coordinates.forEach(ring);
+  }
+  if (!pos.length || pos.length > 3e6) return;
+  footprint = lineMesh(pos, col, { opacity: 0.95, order: 9 });
+}
+function showFeature0(it) {
   if (it.lat != null) setPin(it.lat, it.lon); else removeLabels('pin');
   if (showThreatFeature(it)) { mediaButton(it); return; }
   if (it.kind === 'quake') openPopup(`<div class="pp-h"><div><h3>M${it.mag.toFixed(1)} earthquake</h3><small>${esc(it.place || '')}</small></div><button class="x" data-close>✕</button></div>
@@ -3887,6 +4149,9 @@ const LAYERS = [
   { title: 'Earth & sky', items: [
     ['terminator', 'Day / night terminator', 'Twilight bands, subsolar point', null, null],
     ['nightLights', 'City lights at night', 'NASA Black Marble', null, null],
+    ['hires', 'High-resolution imagery', 'Satellite and aerial photos, down to street level as you zoom in', null, 'hires'],
+    ['maplabels', 'Map labels', 'Towns, districts and exact borders when zoomed in', null, null],
+    ['roads', 'Roads', 'Highways and streets when zoomed in', null, null],
     ['satbase', "Yesterday's satellite view", 'Swap base map for VIIRS imagery', null, 'satbase'],
     ['borders', 'Borders & coastlines', null, null, 'borders'],
     ['places', 'Capitals & cities', '★ capitals; click a name for its news', null, 'places'],
@@ -3931,6 +4196,9 @@ function renderPanel() {
       <div class="ctl"><label>Source</label><select id="f-cloudsrc">${[['auto', 'Auto (best available)'], ['gmgsi', 'NOAA global IR mosaic'], ['gibs', 'NASA geostationary IR'], ['model', 'Model cloud cover']].map(([k, l]) => `<option value="${k}" ${F.cloudSource === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${slider('f-cloudth', 'Threshold', 0.25, 0.8, 0.01, F.cloudThreshold, v => (+v).toFixed(2))}
       <p class="note">Higher threshold keeps only cold, high cloud tops (storms); lower shows thin and low cloud too.</p>
+      <h4>High-resolution imagery</h4>
+      <div class="ctl"><label>Source</label><select id="f-hires">${Object.entries(HI_SRC).map(([k, v]) => `<option value="${k}" ${S.hiresSource === k ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div>
+      <p class="note">Esri is sharpest (aerial photos of most cities); Sentinel-2 is a cloud-free 10 m mosaic with even colour. Both load only when you zoom in.</p>
       <h4>Wind particles</h4>
       ${slider('f-windmin', 'Min speed', 0, 20, 0.5, F.windMin, v => U.wind(+v))}
       ${slider('f-windcount', 'Particles', 1000, WIND_MAX, 500, F.windCount, v => (+v / 1000).toFixed(1) + 'k')}
@@ -3971,7 +4239,7 @@ function renderPanel() {
   } else {
     body.innerHTML = `<h4>Data sources</h4>${Object.entries(SOURCES).map(([k, [n, d]]) => `<div class="src">${sdot(k)}<div><b>${n}</b></div><small>${status[k]?.msg ? status[k].msg + ' · ' : ''}${d}${status[k]?.t ? ' · checked ' + fmtTime(status[k].t) : ''}</small></div>`).join('')}
       <p class="note" style="margin-top:14px">Everything here is free public data fetched straight from your browser. Wind, temperature, pressure, humidity and CAPE come from a global model grid (Open-Meteo, ~1000 km spacing, refreshed every 30 to 60 min); clouds, radar and lightning are observations. Lightning data © Blitzortung.org contributors, for non-commercial use.</p>
-      <p class="note">Licences: weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0); world events text from Wikipedia (CC BY-SA 4.0); UK travel advice contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS, EONET), NOAA and USGS. Borders from Natural Earth (public domain). Disaster alerts © GDACS; outbreak reports © WHO.</p>`;
+      <p class="note">Licences: weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0); world events text from Wikipedia (CC BY-SA 4.0); UK travel advice contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Imagery courtesy of NASA (Blue Marble, Black Marble, GIBS, EONET), NOAA and USGS. Close-up imagery: Esri World Imagery (sources: Esri, Maxar, Earthstar Geographics and the GIS User Community) and Esri reference maps, or Sentinel-2 cloudless by EOX IT Services GmbH (CC BY-NC-SA 4.0, contains modified Copernicus Sentinel data). Borders from Natural Earth (public domain). Disaster alerts © GDACS; outbreak reports © WHO.</p>`;
   }
   body.scrollTop = st; renderStatus2();
   if (fk) body.querySelector(fk)?.focus({ preventScroll: true });
@@ -3991,6 +4259,7 @@ const panelBody = $('#panelBody');
 panelBody.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.layer) { setLayer(t.dataset.layer, t.checked); return; }
+  if (t.id === 'f-hires') { S.hiresSource = t.value; saveSettings(); }
   if (t.id === 'f-cloudsrc') { S.filters.cloudSource = t.value; saveSettings(); loadClouds(); }
   if (t.id === 'f-stormmin') { S.filters.stormMin = +t.value; saveSettings(); drawStorms(); }
   if (t.id === 'f-windcount' || t.id === 'f-windtrail') resetWind();
@@ -4201,6 +4470,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && na
 addEventListener('online', () => { toast('Back online: refreshing live data'); refreshAll(true, true); if (S.layers.lightning && !L.ws) { L.fails = 0; connectLightning(); } });
 addEventListener('offline', () => toast('Offline: showing the last data received', 6000));
 
+/* ---------- Close to the ground: sink the layers, fade the clouds, hand borders to the map labels ---------- */
+function applyLift(alt) {
+  lift.s = clamp(alt / 0.08, 0.2, 1); lift.m = clamp(alt / 0.08, 0.004, 1); lift.j = smooth(0.015, 0.3, alt);
+  scene.traverse(o => { const L = o.userData.lift; if (L) o.scale.setScalar(liftR(L.r, L.k) / (L.unit ? 1 : L.r)); });
+  const cf = smooth(0.004, 0.025, alt); // below ~150 km the cloud deck thins out so the city underneath shows
+  cloudMat.uniforms.opacity.value = S.opacity.clouds * cf; earthMat.uniforms.cloudShadow.value = (S.layers.clouds ? S.opacity.clouds : 0) * cf;
+  if (borders) borders.material.opacity = 0.32 * (S.layers.hires && S.layers.maplabels ? smooth(0.012, 0.05, alt) : 1); // the 1:50m lines are kilometres off close up; the map's own borders take over
+}
+
 /* =====================================================================
    Main loop
    ===================================================================== */
@@ -4226,15 +4504,17 @@ function frame(now) {
   if (!panelEl.classList.contains('hidden') && ((currentTab === 'events' && now - lastEvents > 5000) || (currentTab === 'threats' && now - lastEvents > 60000))) { lastEvents = now; guard('panel', renderPanel); }
   stepFly(now); if (!fly) { controls.update(dt); stepZoom(dt); } // dt keeps auto-rotate the same speed on 120 Hz screens
   const d = camera.position.length();
-  controls.rotateSpeed = clamp((d - 1) * 0.45, 0.02, 1); // dragging moves the ground at about the speed of the pointer
+  controls.rotateSpeed = clamp((d - 1) * 0.45, 0.0002, 1); // dragging moves the ground at about the speed of the pointer
   controls.autoRotateSpeed = 0.35 * clamp((d - 1) / 2.3, 0.03, 1); // and auto-rotate slows down near the ground
-  camera.near = clamp((d - 1) * 0.3, 0.0008, 0.1); camera.updateProjectionMatrix();
+  camera.near = clamp((d - 1) * 0.3, 0.00004, 0.1); camera.updateProjectionMatrix();
+  guard('lift', () => applyLift(d - 1));
+  guard('hires', () => hiresTick(now));
   guard('news', () => newsTick(now));
   // wind trails advance one slot a step, so step at most ~75 times a second: same trail length on 60 and 120 Hz screens
   windAcc += dt; if (windAcc >= 1 / 75) { const st = Math.min(windAcc, 0.1); windAcc = 0; guard('wind', () => stepWind(st)); }
   const tS = (Date.now() - T0) / 1000;
   flushStrikes(); lMat.uniforms.now.value = tS; lMat.uniforms.win.value = S.filters.lightningWindow * 60;
-  auroraMat.uniforms.time.value = tS; for (const p of Object.values(pts)) p.material.uniforms.time.value = tS;
+  auroraMat.uniforms.time.value = tS; for (const p of Object.values(pts)) { p.material.uniforms.time.value = tS; p.material.uniforms.jit.value = lift.j; }
   renderer.render(scene, camera);
   guard('labels', () => { updateLabels(); updateCityLabels(now); });
 }
@@ -4260,7 +4540,7 @@ function frame(now) {
 let ctxLostT; canvas.addEventListener('webglcontextlost', () => { toast('Graphics were reset by the browser. Restoring…', 8000); ctxLostT = setTimeout(() => toast('Graphics could not be restored. Reload the page to continue.', 60000), 8000); });
 canvas.addEventListener('webglcontextrestored', () => { clearTimeout(ctxLostT); toast('Graphics restored'); });
 window.__wg = { S, status, L, addStrike, get grid() { return grid; }, get threat() { return threat; }, get top() { return threatTop; },
-  get data() { return { gdacsData, wikiEvents, whoData, whoPts, travel, launches, sigQuakes, spaceWx }; }, pts, flyTo, zoomBy, pick: pickGlobe, camPos: () => camera.position.toArray(),
+  get data() { return { gdacsData, wikiEvents, whoData, whoPts, travel, launches, sigQuakes, spaceWx }; }, pts, flyTo, zoomBy, pick: pickGlobe, hi: HI, lift, showFeature, camPos: () => camera.position.toArray(),
   get news() { return { data: newsData, scope: newsScopeNow, sel: newsSel }; },
   get places() { return PLACES; }, getPlaces, focus, localNews, placesInText: (t, cs = []) => (PLACES && GAZ ? (PLACE_IDX ||= placeIndex(), placesInText(t, new Set(cs))) : null),
   get names() { return cityShown.map(s => ({ name: s.p.label, kind: s.kind, key: s.p.key, x: s.x, y: s.y })); },
