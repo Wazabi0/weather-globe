@@ -97,6 +97,9 @@ try {
   await check('loader hides', () => page.waitForSelector('#loader.done', { state: 'attached', timeout: 20000 }));
   await check('threat badge scores', async () => {
     await page.waitForFunction(() => !/Loading|Unavailable/.test(document.querySelector('#threatBtn b').textContent), null, { timeout: 20000 });
+    // the badge shows a score once two domains have data; wait for all five, or a slow runner reads it before the conflict feed lands
+    await page.waitForFunction(() => window.__wg.threat?.dom?.length && window.__wg.threat.dom.every(d => d.have), null, { timeout: 20000 })
+      .catch(async () => fail('domains without data: ' + JSON.stringify(await page.evaluate(() => window.__wg.threat?.dom?.filter(d => !d.have).map(d => d.key)))));
     const s = await page.evaluate(() => window.__wg.threat?.score); if (!Number.isFinite(s)) fail('score ' + s);
     // locks the calibration for these fixtures: update only when the scoring is changed on purpose
     if (Math.abs(s - 16.19) > 0.5) fail(`score ${s.toFixed(2)}, expected about 16.19 (Guarded)`);
